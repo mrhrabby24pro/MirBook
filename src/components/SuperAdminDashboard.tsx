@@ -30,7 +30,7 @@ import {
   SCHEMA_LIMITS,
   SUPER_ADMIN_EMAIL,
 } from '../lib/firebase';
-import { MemberBadges } from './MemberBadges';
+import { MemberAvatar, MemberBadges } from './MemberBadges';
 
 type UserFilter = 'all' | 'pending' | 'active' | 'restricted';
 type AdminPanelView = 'approvals' | 'members';
@@ -542,18 +542,12 @@ export function SuperAdminDashboard({
                       className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
                       title={`Open ${item.fullName}'s profile silently`}
                     >
-                      {item.photoURL ? (
-                        <img
-                          src={item.photoURL}
-                          alt={item.fullName}
-                          referrerPolicy="no-referrer"
-                          className="w-11 h-11 rounded-full object-cover border border-[#E4E6EB]"
-                        />
-                      ) : (
-                        <div className="w-11 h-11 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold">
-                          {item.fullName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <MemberAvatar
+                        name={item.fullName}
+                        photoURL={item.photoURL}
+                        isActive={item.status === 'active'}
+                        size="xl"
+                      />
                     </button>
 
                     <div className="min-w-0 flex-1">

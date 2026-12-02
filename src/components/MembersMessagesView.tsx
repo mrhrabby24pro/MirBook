@@ -40,7 +40,7 @@ import {
   formatClockDuration,
   pickSupportedAudioMimeType,
 } from '../utils/audioRecorder';
-import { MemberBadges } from './MemberBadges';
+import { MemberAvatar, MemberBadges } from './MemberBadges';
 
 export interface DirectoryMember {
   uid: string;
@@ -661,18 +661,12 @@ export function MembersMessagesView({
                       onClick={() => setSelectedPeerUid(member.uid)}
                       className="flex items-start gap-3 min-w-0 flex-1 text-left"
                     >
-                      {member.photoURL ? (
-                        <img
-                          src={member.photoURL}
-                          alt={member.fullName}
-                          referrerPolicy="no-referrer"
-                          className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                          {member.fullName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <MemberAvatar
+                        name={member.fullName}
+                        photoURL={member.photoURL}
+                        isActive={member.isActive}
+                        size="lg"
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -754,18 +748,12 @@ export function MembersMessagesView({
                     isSelected ? 'bg-[#E7F3FF]' : 'hover:bg-[#F0F2F5]/70'
                   }`}
                 >
-                  {peer?.photoURL ? (
-                    <img
-                      src={peer.photoURL}
-                      alt={peer.fullName}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                      {(peer?.fullName || 'M').charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <MemberAvatar
+                    name={peer?.fullName || `@${peerId.slice(0, 8)}`}
+                    photoURL={peer?.photoURL}
+                    isActive={peer?.isActive}
+                    size="lg"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -847,18 +835,12 @@ export function MembersMessagesView({
                   className="shrink-0"
                   aria-label={`View ${selectedPeer.fullName}'s profile`}
                 >
-                  {selectedPeer.photoURL ? (
-                    <img
-                      src={selectedPeer.photoURL}
-                      alt={selectedPeer.fullName}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB]"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold">
-                      {selectedPeer.fullName.charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                  <MemberAvatar
+                    name={selectedPeer.fullName}
+                    photoURL={selectedPeer.photoURL}
+                    isActive={selectedPeer.isActive}
+                    size="lg"
+                  />
                 </button>
 
                 <div className="min-w-0 flex-1">

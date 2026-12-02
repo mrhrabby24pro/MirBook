@@ -29,7 +29,7 @@ import {
   SCHEMA_LIMITS,
 } from '../lib/firebase';
 import { compressPostImage } from '../utils/imageUpload';
-import { MemberBadges } from './MemberBadges';
+import { MemberAvatar, MemberBadges } from './MemberBadges';
 
 export type ReactionType = 'like' | 'love' | 'sad';
 
@@ -482,25 +482,22 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
           onClick={() => onViewProfile(post.authorUid)}
           className="flex items-center gap-3 min-w-0 text-left group"
         >
-          {postAuthor.photoURL ? (
-            <img
-              src={postAuthor.photoURL}
-              alt={postAuthor.fullName}
-              referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-              {postAuthor.fullName.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <MemberAvatar
+            name={postAuthor.fullName}
+            photoURL={postAuthor.photoURL}
+            isActive={postAuthor.isActive}
+            size="lg"
+          />
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[15px] font-semibold text-[#050505] group-hover:underline truncate">
                 {postAuthor.fullName}
               </span>
-              <MemberBadges isActive emailVerified={postAuthor.emailVerified} />
+              <MemberBadges
+                isActive={postAuthor.isActive}
+                emailVerified={postAuthor.emailVerified}
+              />
             </div>
             <div className="flex items-center gap-1.5 text-xs text-[#65676B]">
               <span className="font-mono">@{postAuthor.username}</span>
@@ -708,18 +705,12 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                         className="shrink-0 mt-0.5"
                         aria-label={`View ${cAuthor.fullName}'s profile`}
                       >
-                        {cAuthor.photoURL ? (
-                          <img
-                            src={cAuthor.photoURL}
-                            alt={cAuthor.fullName}
-                            referrerPolicy="no-referrer"
-                            className="w-8 h-8 rounded-full object-cover border border-[#E4E6EB]"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold">
-                            {cAuthor.fullName.charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <MemberAvatar
+                          name={cAuthor.fullName}
+                          photoURL={cAuthor.photoURL}
+                          isActive={cAuthor.isActive}
+                          size="sm"
+                        />
                       </button>
 
                       <div className="flex-1 min-w-0">
@@ -732,7 +723,10 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                             >
                               {cAuthor.fullName}
                             </button>
-                            <MemberBadges isActive emailVerified={cAuthor.emailVerified} />
+                            <MemberBadges
+                              isActive={cAuthor.isActive}
+                              emailVerified={cAuthor.emailVerified}
+                            />
                           </div>
                           <p className="text-[13px] text-[#050505] mt-0.5 break-words leading-relaxed">
                             {comment.text}
@@ -776,18 +770,12 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                                 className="shrink-0 mt-0.5"
                                 aria-label={`View ${rAuthor.fullName}'s profile`}
                               >
-                                {rAuthor.photoURL ? (
-                                  <img
-                                    src={rAuthor.photoURL}
-                                    alt={rAuthor.fullName}
-                                    referrerPolicy="no-referrer"
-                                    className="w-7 h-7 rounded-full object-cover border border-[#E4E6EB]"
-                                  />
-                                ) : (
-                                  <div className="w-7 h-7 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-[11px] font-bold">
-                                    {rAuthor.fullName.charAt(0).toUpperCase()}
-                                  </div>
-                                )}
+                                <MemberAvatar
+                                  name={rAuthor.fullName}
+                                  photoURL={rAuthor.photoURL}
+                                  isActive={rAuthor.isActive}
+                                  size="xs"
+                                />
                               </button>
 
                               <div className="flex-1 min-w-0">
@@ -800,7 +788,10 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                                     >
                                       {rAuthor.fullName}
                                     </button>
-                                    <MemberBadges isActive emailVerified={rAuthor.emailVerified} />
+                                    <MemberBadges
+                                      isActive={rAuthor.isActive}
+                                      emailVerified={rAuthor.emailVerified}
+                                    />
                                   </div>
                                   <p className="text-[13px] text-[#050505] mt-0.5 break-words leading-relaxed">
                                     {reply.replyToName && (
@@ -1012,18 +1003,12 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
       <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-4 sm:p-5">
         <form onSubmit={(e) => void handleCreatePost(e)} className="space-y-3">
           <div className="flex items-start gap-3">
-            {profile?.photoURL ? (
-              <img
-                src={profile.photoURL}
-                alt={profile.fullName || 'Your avatar'}
-                referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                {(profile?.fullName || 'M').charAt(0).toUpperCase()}
-              </div>
-            )}
+            <MemberAvatar
+              name={profile?.fullName || 'M'}
+              photoURL={profile?.photoURL}
+              isActive={profile?.status === 'active'}
+              size="lg"
+            />
 
             <textarea
               rows={2}

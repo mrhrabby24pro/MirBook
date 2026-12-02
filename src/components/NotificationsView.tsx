@@ -25,6 +25,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useDirectory } from '../contexts/DirectoryContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatDuration } from '../utils/audioRecorder';
+import { MemberAvatar } from './MemberBadges';
 
 export interface NotificationItem {
   id: string;
@@ -222,18 +223,12 @@ export function NotificationsView({
                     onClick={() => void handleOpenNotification(item)}
                     className="flex items-start gap-3 min-w-0 flex-1 text-left"
                   >
-                    {sender.photoURL ? (
-                      <img
-                        src={sender.photoURL}
-                        alt={sender.fullName}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                        {sender.fullName.charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <MemberAvatar
+                      name={sender.fullName}
+                      photoURL={sender.photoURL}
+                      isActive={sender.isActive}
+                      size="lg"
+                    />
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">

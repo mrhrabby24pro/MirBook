@@ -56,7 +56,7 @@ import {
 import { formatDuration } from '../utils/audioRecorder';
 import { compressAvatarImage, compressCoverImage } from '../utils/imageUpload';
 import { PostCard, type PostItem } from './FeedView';
-import { MemberBadges } from './MemberBadges';
+import { MemberAvatar, MemberBadges } from './MemberBadges';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export interface CallPeerInfo {
@@ -1070,6 +1070,16 @@ export function FacebookProfileView({
                   </div>
                 )}
 
+                {viewedProfile.isActive && (
+                  <span
+                    title="Active"
+                    aria-label="Active"
+                    className={`absolute ${
+                      isOwnProfile ? 'bottom-1.5 left-1.5' : 'bottom-1.5 right-1.5'
+                    } w-5 h-5 rounded-full bg-[#31A24C] border-[3px] border-white shadow-sm`}
+                  />
+                )}
+
                 {isOwnProfile && (
                   <button
                     type="button"
@@ -1172,10 +1182,11 @@ export function FacebookProfileView({
                         type="button"
                         disabled={socialBusy === 'friend'}
                         onClick={() => void handleRemoveFriendship(pairFriendship.id)}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] disabled:opacity-60 transition-colors whitespace-nowrap"
+                        title="Friend request sent — click to cancel request"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1877F2] bg-[#E7F3FF] rounded-lg hover:bg-[#D8EAFF] disabled:opacity-60 transition-colors whitespace-nowrap"
                       >
-                        <X className="w-4 h-4" />
-                        <span>Cancel Request</span>
+                        <Clock className="w-4 h-4" />
+                        <span>Requested</span>
                       </button>
                     )}
 
@@ -1464,18 +1475,12 @@ export function FacebookProfileView({
                         onClick={() => onViewProfile(req.requesterUid)}
                         className="flex items-center gap-3 min-w-0 text-left"
                       >
-                        {sender.photoURL ? (
-                          <img
-                            src={sender.photoURL}
-                            alt={sender.fullName}
-                            referrerPolicy="no-referrer"
-                            className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                            {sender.fullName.charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <MemberAvatar
+                          name={sender.fullName}
+                          photoURL={sender.photoURL}
+                          isActive={sender.isActive}
+                          size="lg"
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-[#050505] truncate">
@@ -1546,18 +1551,12 @@ export function FacebookProfileView({
                           onClick={() => onViewProfile(peerUid)}
                           className="flex items-center gap-3 min-w-0 text-left"
                         >
-                          {friend.photoURL ? (
-                            <img
-                              src={friend.photoURL}
-                              alt={friend.fullName}
-                              referrerPolicy="no-referrer"
-                              className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                              {friend.fullName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
+                          <MemberAvatar
+                            name={friend.fullName}
+                            photoURL={friend.photoURL}
+                            isActive={friend.isActive}
+                            size="lg"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
                               <span className="text-sm font-semibold text-[#050505] truncate">
@@ -1620,18 +1619,12 @@ export function FacebookProfileView({
                         onClick={() => onViewProfile(uid)}
                         className="flex items-center gap-3 min-w-0 text-left"
                       >
-                        {follower.photoURL ? (
-                          <img
-                            src={follower.photoURL}
-                            alt={follower.fullName}
-                            referrerPolicy="no-referrer"
-                            className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                            {follower.fullName.charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <MemberAvatar
+                          name={follower.fullName}
+                          photoURL={follower.photoURL}
+                          isActive={follower.isActive}
+                          size="md"
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-[#050505] truncate">
@@ -1984,25 +1977,22 @@ export function FacebookProfileView({
                       className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F0F2F5]/70 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {visitor.photoURL ? (
-                          <img
-                            src={visitor.photoURL}
-                            alt={visitor.fullName}
-                            referrerPolicy="no-referrer"
-                            className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                            {visitor.fullName.charAt(0).toUpperCase()}
-                          </div>
-                        )}
+                        <MemberAvatar
+                          name={visitor.fullName}
+                          photoURL={visitor.photoURL}
+                          isActive={visitor.isActive}
+                          size="md"
+                        />
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-sm font-semibold text-[#050505] truncate">
                               {visitor.fullName}
                             </span>
-                            <MemberBadges isActive emailVerified={visitor.emailVerified} />
+                            <MemberBadges
+                              isActive={visitor.isActive}
+                              emailVerified={visitor.emailVerified}
+                            />
                           </div>
                           <p className="text-xs font-mono text-[#65676B] truncate">
                             @{visitor.username} · {formatVisitTime(visit.createdAt)}

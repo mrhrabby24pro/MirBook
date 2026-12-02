@@ -27,7 +27,7 @@ import { DatabaseView } from './components/DatabaseView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FacebookProfileView } from './components/FacebookProfileView';
 import { FeedView } from './components/FeedView';
-import { MemberBadges } from './components/MemberBadges';
+import { MemberAvatar, MemberBadges } from './components/MemberBadges';
 import { MembersMessagesView } from './components/MembersMessagesView';
 import { MirBookLogo } from './components/MirBookLogo';
 import { type NotificationItem, NotificationsView } from './components/NotificationsView';
@@ -343,18 +343,12 @@ function AppShell() {
             <PWAInstallButton variant="compact" />
           </div>
           <div className="px-3 py-2 flex items-center gap-2.5">
-            {profile?.photoURL || user.photoURL ? (
-              <img
-                src={profile?.photoURL || user.photoURL || ''}
-                alt={profile?.fullName || 'Avatar'}
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                {(profile?.fullName || user.displayName || 'M').charAt(0).toUpperCase()}
-              </div>
-            )}
+            <MemberAvatar
+              name={profile?.fullName || user.displayName || 'M'}
+              photoURL={profile?.photoURL || user.photoURL || undefined}
+              isActive={profile?.status === 'active'}
+              size="sm"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
                 <p className="text-xs font-semibold text-[#050505] truncate">
@@ -440,18 +434,12 @@ function AppShell() {
               onClick={() => handleToastClick(toastNotification)}
               className="flex items-start gap-3 flex-1 min-w-0 text-left"
             >
-              {toastMember.photoURL ? (
-                <img
-                  src={toastMember.photoURL}
-                  alt={toastMember.fullName}
-                  referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                  {toastMember.fullName.charAt(0).toUpperCase()}
-                </div>
-              )}
+              <MemberAvatar
+                name={toastMember.fullName}
+                photoURL={toastMember.photoURL}
+                isActive={toastMember.isActive}
+                size="md"
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#050505] truncate">
                   {toastMember.fullName}
