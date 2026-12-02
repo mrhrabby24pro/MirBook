@@ -10,19 +10,19 @@ export function PendingApprovalView() {
   const isRejectedOrSuspended = status === 'rejected' || status === 'suspended';
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-[#F0F2F5] flex flex-col">
       <OnlineGuardBanner />
 
-      <header className="h-14 border-b border-slate-200 bg-white px-4 sm:px-8 flex items-center justify-between gap-8">
+      <header className="h-14 border-b border-[#E4E6EB] bg-white px-4 sm:px-8 flex items-center justify-between gap-8 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
         <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <MirBookLogo size="sm" />
-          <span className="text-base font-bold tracking-tight text-slate-900">MirBook</span>
+          <span className="text-lg font-bold tracking-tight text-[#1877F2]">MirBook</span>
         </div>
 
         <button
           type="button"
           onClick={() => void signOut()}
-          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign Out</span>
@@ -30,12 +30,12 @@ export function PendingApprovalView() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-center">
+        <div className="w-full max-w-md bg-white border border-[#DADDE1] rounded-xl p-6 sm:p-8 text-center shadow-[0_1px_4px_rgba(0,0,0,0.08)]">
           <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto mb-5 ${
+            className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-5 ${
               isRejectedOrSuspended
                 ? 'bg-red-50 text-red-600'
-                : 'bg-amber-50 text-amber-600'
+                : 'bg-[#E7F3FF] text-[#1877F2]'
             }`}
           >
             {isRejectedOrSuspended ? (
@@ -45,49 +45,49 @@ export function PendingApprovalView() {
             )}
           </div>
 
-          <h1 className="text-xl font-bold text-slate-900 mb-2">
+          <h1 className="text-xl font-bold text-[#050505] mb-2">
             {isRejectedOrSuspended ? 'Account Access Restricted' : 'Waiting for Admin Approval'}
           </h1>
 
-          <p className="text-sm text-slate-600 leading-relaxed mb-6">
+          <p className="text-sm text-[#65676B] leading-relaxed mb-6">
             {isRejectedOrSuspended ? (
               <>
                 Your profile status is currently{' '}
-                <span className="font-semibold text-slate-900 capitalize">{status}</span>. Please
+                <span className="font-semibold text-[#050505] capitalize">{status}</span>. Please
                 contact <span className="font-mono text-xs">{SUPER_ADMIN_EMAIL}</span> for details.
               </>
             ) : (
               <>
-                Your profile <span className="font-semibold text-slate-900">@{profile?.username}</span>{' '}
+                Your profile <span className="font-semibold text-[#050505]">@{profile?.username}</span>{' '}
                 has been created. Once the Super Admin ({SUPER_ADMIN_EMAIL}) approves your signup,
-                your dashboard will unlock automatically.
+                your account will unlock automatically.
               </>
             )}
           </p>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-1.5 text-xs mb-6">
+          <div className="bg-[#F0F2F5] border border-[#E4E6EB] rounded-xl p-4 text-left space-y-1.5 text-xs mb-6">
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Full Name</span>
-              <span className="font-medium text-slate-900 truncate">
+              <span className="text-[#65676B]">Full Name</span>
+              <span className="font-semibold text-[#050505] truncate">
                 {profile?.fullName || user?.displayName || '—'}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Email</span>
-              <span className="font-mono text-slate-800 truncate">
+              <span className="text-[#65676B]">Email</span>
+              <span className="font-mono text-[#050505] truncate">
                 {profile?.email || user?.email}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-slate-500">Status</span>
-              <span className="font-medium text-slate-900 capitalize">{status}</span>
+              <span className="text-[#65676B]">Status</span>
+              <span className="font-semibold text-[#1877F2] capitalize">{status}</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => void signOut()}
-            className="w-full min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors"
+            className="w-full min-h-[44px] px-4 py-2 text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors"
           >
             Sign Out
           </button>

@@ -641,12 +641,12 @@ export function FacebookProfileView({
   if (memberLoading) {
     return (
       <div className="max-w-3xl mx-auto space-y-4">
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="h-44 sm:h-56 bg-slate-200 animate-pulse" />
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+          <div className="h-44 sm:h-56 bg-[#E4E6EB] animate-pulse" />
           <div className="p-6 space-y-3">
-            <div className="w-24 h-24 rounded-full bg-slate-200 -mt-16 border-4 border-white animate-pulse" />
-            <div className="h-5 w-48 bg-slate-100 rounded animate-pulse" />
-            <div className="h-3.5 w-32 bg-slate-100 rounded animate-pulse" />
+            <div className="w-24 h-24 rounded-full bg-[#E4E6EB] -mt-16 border-4 border-white animate-pulse" />
+            <div className="h-5 w-48 bg-[#F0F2F5] rounded animate-pulse" />
+            <div className="h-3.5 w-32 bg-[#F0F2F5] rounded animate-pulse" />
           </div>
         </div>
       </div>
@@ -655,16 +655,16 @@ export function FacebookProfileView({
 
   if (!viewedProfile) {
     return (
-      <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
-        <p className="text-sm font-semibold text-slate-900">Member profile unavailable</p>
-        <p className="text-xs text-slate-500">
+      <div className="max-w-3xl mx-auto bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-8 text-center space-y-4">
+        <p className="text-sm font-semibold text-[#050505]">Member profile unavailable</p>
+        <p className="text-xs text-[#65676B]">
           This account may no longer be active on MirBook.
         </p>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5]"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
@@ -684,7 +684,7 @@ export function FacebookProfileView({
   ];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="max-w-3xl mx-auto space-y-4">
       {/* Optional Back & Dwell Bar */}
       {(onBack || (!isOwnProfile && viewedProfile.isActive)) && (
         <div className="flex items-center justify-between gap-3">
@@ -692,7 +692,7 @@ export function FacebookProfileView({
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold text-[#050505] bg-white border border-[#E4E6EB] rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[#F0F2F5] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back</span>
@@ -703,10 +703,10 @@ export function FacebookProfileView({
 
           {!isOwnProfile && viewedProfile.isActive && (
             <span
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono tabular-nums text-slate-600"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E4E6EB] rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-xs font-mono tabular-nums text-[#65676B]"
               title="Time spent on this profile"
             >
-              <Clock className="w-3.5 h-3.5 text-indigo-600" />
+              <Clock className="w-3.5 h-3.5 text-[#1877F2]" />
               <span>Viewing {formatClockDuration(elapsedSec)}</span>
             </span>
           )}
@@ -714,7 +714,7 @@ export function FacebookProfileView({
       )}
 
       {/* Facebook-style Cover & Header Card */}
-      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+      <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
         {/* Hidden File Inputs for Cover & Avatar */}
         {isOwnProfile && (
           <>
@@ -736,7 +736,7 @@ export function FacebookProfileView({
         )}
 
         {/* Cover Photo Area */}
-        <div className="relative h-44 sm:h-60 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 overflow-hidden">
+        <div className="relative h-44 sm:h-60 bg-gradient-to-br from-[#DCE7F7] via-[#E4E6EB] to-[#CFD6E0] overflow-hidden">
           {viewedProfile.coverURL ? (
             <img
               src={viewedProfile.coverURL}
@@ -745,7 +745,7 @@ export function FacebookProfileView({
             />
           ) : (
             <div className="w-full h-full flex items-end justify-start p-5 sm:p-6">
-              <span className="text-xs font-mono tracking-wide text-slate-300/80 uppercase">
+              <span className="text-xs font-semibold tracking-wide text-[#65676B] uppercase">
                 MirBook Profile
               </span>
             </div>
@@ -759,7 +759,7 @@ export function FacebookProfileView({
                   disabled={savingMedia === 'cover'}
                   onClick={() => void handleRemoveCover()}
                   aria-label="Remove cover photo"
-                  className="min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-medium backdrop-blur-sm inline-flex items-center gap-1 disabled:opacity-50"
+                  className="min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-lg bg-[#050505]/70 hover:bg-[#050505] text-white text-xs font-medium backdrop-blur-sm inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -768,7 +768,7 @@ export function FacebookProfileView({
                 type="button"
                 disabled={savingMedia === 'cover'}
                 onClick={() => coverInputRef.current?.click()}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/95 hover:bg-white text-slate-900 text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white hover:bg-[#F0F2F5] text-[#050505] text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>
@@ -796,7 +796,7 @@ export function FacebookProfileView({
                     className="w-full h-full rounded-full object-cover border-4 border-white shadow-md bg-white"
                   />
                 ) : (
-                  <div className="w-full h-full rounded-full bg-slate-900 text-white flex items-center justify-center text-3xl font-bold border-4 border-white shadow-md">
+                  <div className="w-full h-full rounded-full bg-[#1877F2] text-white flex items-center justify-center text-3xl font-bold border-4 border-white shadow-md">
                     {viewedProfile.fullName.charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -808,7 +808,7 @@ export function FacebookProfileView({
                     onClick={() => avatarInputRef.current?.click()}
                     aria-label="Update profile photo"
                     title="Update profile photo"
-                    className="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 shadow-sm hover:bg-slate-50 flex items-center justify-center disabled:opacity-50"
+                    className="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-[#E4E6EB] border-2 border-white text-[#050505] shadow-sm hover:bg-[#D8DADF] flex items-center justify-center disabled:opacity-50"
                   >
                     <Camera className="w-4 h-4" />
                   </button>
@@ -817,7 +817,7 @@ export function FacebookProfileView({
 
               <div className="min-w-0 pt-1 sm:pb-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
+                  <h2 className="text-xl sm:text-2xl font-bold text-[#050505] truncate">
                     {viewedProfile.fullName}
                   </h2>
                   <MemberBadges
@@ -827,7 +827,7 @@ export function FacebookProfileView({
                     showLabels
                   />
                 </div>
-                <p className="text-xs font-mono text-slate-500 mt-0.5">
+                <p className="text-xs font-mono text-[#65676B] mt-0.5">
                   @{viewedProfile.username} ·{' '}
                   {viewedProfile.role === 'super_admin' ? 'Super Admin' : 'Member'}
                 </p>
@@ -841,7 +841,7 @@ export function FacebookProfileView({
                   <button
                     type="button"
                     onClick={jumpToEdit}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors whitespace-nowrap"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Edit Profile</span>
@@ -849,7 +849,7 @@ export function FacebookProfileView({
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
@@ -860,7 +860,7 @@ export function FacebookProfileView({
                   <button
                     type="button"
                     onClick={() => onMessageMember(viewedProfile.uid)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors whitespace-nowrap"
                   >
                     <MessageSquare className="w-4 h-4" />
                     <span>Message</span>
@@ -876,9 +876,9 @@ export function FacebookProfileView({
                           photoURL: viewedProfile.photoURL,
                         })
                       }
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap"
                     >
-                      <Phone className="w-4 h-4" />
+                      <Phone className="w-4 h-4 text-[#1877F2]" />
                       <span>Audio Call</span>
                     </button>
                   )}
@@ -889,17 +889,17 @@ export function FacebookProfileView({
 
           {/* Bio & Quick Meta */}
           {(viewedProfile.bio || viewedProfile.location || viewedProfile.website) && (
-            <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+            <div className="mt-4 pt-4 border-t border-[#E4E6EB] space-y-2">
               {viewedProfile.bio && (
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
+                <p className="text-sm text-[#050505] leading-relaxed whitespace-pre-wrap break-words">
                   {viewedProfile.bio}
                 </p>
               )}
               {(viewedProfile.location || viewedProfile.website) && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#65676B]">
                   {viewedProfile.location && (
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <MapPin className="w-3.5 h-3.5 text-[#65676B]" />
                       <span>{viewedProfile.location}</span>
                     </span>
                   )}
@@ -912,7 +912,7 @@ export function FacebookProfileView({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-indigo-600 hover:underline truncate max-w-xs"
+                      className="inline-flex items-center gap-1 text-[#1877F2] hover:underline truncate max-w-xs"
                     >
                       <Globe className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{viewedProfile.website}</span>
@@ -924,7 +924,7 @@ export function FacebookProfileView({
           )}
 
           {errorMessage && (
-            <p role="alert" className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+            <p role="alert" className="mt-3 text-xs text-[#E41E3F] bg-red-50 border border-red-100 rounded-xl px-3 py-2">
               {errorMessage}
             </p>
           )}
@@ -934,7 +934,7 @@ export function FacebookProfileView({
         <div
           role="tablist"
           aria-label="Profile sections"
-          className="border-t border-slate-200 px-3 sm:px-6 flex items-center gap-1 overflow-x-auto bg-slate-50/50"
+          className="border-t border-[#E4E6EB] px-3 sm:px-6 flex items-center gap-1 overflow-x-auto bg-white"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -946,10 +946,10 @@ export function FacebookProfileView({
                 type="button"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative min-h-[46px] px-4 py-2.5 text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                className={`relative min-h-[48px] px-4 py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors border-b-[3px] ${
                   isSelected
-                    ? 'border-indigo-600 text-indigo-700 bg-white'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                    ? 'border-[#1877F2] text-[#1877F2]'
+                    : 'border-transparent text-[#65676B] hover:text-[#050505] hover:bg-[#F0F2F5] rounded-t-lg'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -957,7 +957,7 @@ export function FacebookProfileView({
                 {typeof tab.count === 'number' && (
                   <span
                     className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-full ${
-                      isSelected ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-600'
+                      isSelected ? 'bg-[#E7F3FF] text-[#1877F2]' : 'bg-[#F0F2F5] text-[#65676B]'
                     }`}
                   >
                     {tab.count}
@@ -975,16 +975,16 @@ export function FacebookProfileView({
           {postsLoading ? (
             <div className="space-y-4">
               {[1, 2].map((i) => (
-                <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-                  <div className="h-4 w-36 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-24 w-full bg-slate-100 rounded-xl animate-pulse" />
+                <div key={i} className="bg-white border border-[#E4E6EB] rounded-xl p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
+                  <div className="h-4 w-36 bg-[#E4E6EB] rounded animate-pulse" />
+                  <div className="h-24 w-full bg-[#F0F2F5] rounded-xl animate-pulse" />
                 </div>
               ))}
             </div>
           ) : userPosts.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-slate-900">No posts uploaded yet</p>
-              <p className="text-xs text-slate-500 mt-1">
+            <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] px-6 py-12 text-center">
+              <p className="text-sm font-semibold text-[#050505]">No posts uploaded yet</p>
+              <p className="text-xs text-[#65676B] mt-1">
                 {isOwnProfile
                   ? 'Posts and photos you share on the MirBook Feed will appear here.'
                   : `${viewedProfile.fullName} has not shared any posts yet.`}
@@ -1006,18 +1006,18 @@ export function FacebookProfileView({
 
       {/* SECTION 2: PHOTOS */}
       {activeTab === 'photos' && (
-        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+        <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-4">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-base font-bold text-[#050505]">
               Uploaded Photos ({galleryPhotos.length})
             </h3>
-            <span className="text-xs text-slate-500">Click any photo to view</span>
+            <span className="text-xs text-[#65676B]">Click any photo to view</span>
           </div>
 
           {galleryPhotos.length === 0 ? (
             <div className="py-12 text-center">
-              <p className="text-sm font-medium text-slate-900">No photos uploaded yet</p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-sm font-semibold text-[#050505]">No photos uploaded yet</p>
+              <p className="text-xs text-[#65676B] mt-1">
                 Uploaded profile photos, cover banners, and feed photos appear in this section.
               </p>
             </div>
@@ -1028,7 +1028,7 @@ export function FacebookProfileView({
                   key={item.id}
                   type="button"
                   onClick={() => setLightboxPhoto(item)}
-                  className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                  className="group relative aspect-square rounded-xl overflow-hidden border border-[#E4E6EB] bg-[#F0F2F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
                 >
                   <img
                     src={item.src}
@@ -1036,7 +1036,7 @@ export function FacebookProfileView({
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-2.5 text-left">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent p-2.5 text-left">
                     <span className="text-[11px] font-medium text-white block truncate">
                       {item.label}
                     </span>
@@ -1050,48 +1050,48 @@ export function FacebookProfileView({
 
       {/* SECTION 3: ABOUT (& Edit Profile for Own Profile) */}
       {activeTab === 'about' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {/* Structured About Summary Card */}
-          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-900">About {viewedProfile.fullName}</h3>
+          <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5 sm:p-6 space-y-4">
+            <h3 className="text-base font-bold text-[#050505]">About {viewedProfile.fullName}</h3>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+              <div className="p-3.5 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB]">
+                <dt className="text-xs font-medium text-[#65676B] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#1877F2]" />
                   <span>Role & Status</span>
                 </dt>
-                <dd className="mt-1 font-medium text-slate-900">
+                <dd className="mt-1 font-semibold text-[#050505]">
                   {viewedProfile.role === 'super_admin' ? 'Super Admin' : 'MirBook Member'} ·{' '}
-                  <span className={viewedProfile.isActive ? 'text-emerald-700' : 'text-amber-700'}>
+                  <span className={viewedProfile.isActive ? 'text-[#31A24C]' : 'text-amber-700'}>
                     {viewedProfile.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </dd>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-                  <BadgeCheck className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3.5 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB]">
+                <dt className="text-xs font-medium text-[#65676B] flex items-center gap-1.5">
+                  <BadgeCheck className="w-3.5 h-3.5 text-[#1877F2]" />
                   <span>Verification</span>
                 </dt>
-                <dd className="mt-1 font-medium text-slate-900">
+                <dd className="mt-1 font-semibold text-[#050505]">
                   {viewedProfile.emailVerified ? 'Verified Email Badge' : 'Email Not Verified'}
                 </dd>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3.5 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB]">
+                <dt className="text-xs font-medium text-[#65676B] flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#65676B]" />
                   <span>Location</span>
                 </dt>
-                <dd className="mt-1 text-slate-900">
+                <dd className="mt-1 text-[#050505]">
                   {viewedProfile.location || 'Not added'}
                 </dd>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-slate-400" />
+              <div className="p-3.5 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB]">
+                <dt className="text-xs font-medium text-[#65676B] flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[#65676B]" />
                   <span>Website</span>
                 </dt>
                 <dd className="mt-1 truncate">
@@ -1104,20 +1104,20 @@ export function FacebookProfileView({
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-indigo-600 hover:underline"
+                      className="text-[#1877F2] hover:underline"
                     >
                       {viewedProfile.website}
                     </a>
                   ) : (
-                    <span className="text-slate-500">Not added</span>
+                    <span className="text-[#65676B]">Not added</span>
                   )}
                 </dd>
               </div>
             </dl>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-              <p className="text-xs font-medium text-slate-500 mb-1">Bio</p>
-              <p className="text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+            <div className="p-3.5 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB]">
+              <p className="text-xs font-medium text-[#65676B] mb-1">Bio</p>
+              <p className="text-sm text-[#050505] whitespace-pre-wrap break-words leading-relaxed">
                 {viewedProfile.bio || 'No bio added yet.'}
               </p>
             </div>
@@ -1126,11 +1126,11 @@ export function FacebookProfileView({
           {/* Editable Settings & Verification (Own Profile Only) */}
           {isOwnProfile && (
             <>
-              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E4E6EB]">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-900">Edit Profile Details</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <h3 className="text-base font-bold text-[#050505]">Edit Profile Details</h3>
+                    <p className="text-xs text-[#65676B] mt-0.5">
                       Update your profile & cover photos, bio, and contact details (username & password cannot be changed).
                     </p>
                   </div>
@@ -1139,7 +1139,7 @@ export function FacebookProfileView({
                       type="button"
                       disabled={savingMedia === 'avatar'}
                       onClick={() => avatarInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF]"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>Upload Photo</span>
@@ -1149,7 +1149,7 @@ export function FacebookProfileView({
                         type="button"
                         disabled={savingMedia === 'avatar'}
                         onClick={() => void handleRemoveAvatar()}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#E41E3F] bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Remove Photo</span>
@@ -1161,7 +1161,7 @@ export function FacebookProfileView({
                 <form onSubmit={(e) => void handleProfileSave(e)} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label htmlFor="fb-locked-username" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="fb-locked-username" className="block text-sm font-medium text-[#050505] mb-1.5">
                         Username (Locked)
                       </label>
                       <input
@@ -1170,16 +1170,16 @@ export function FacebookProfileView({
                         readOnly
                         disabled
                         value={`@${profile?.username ?? ''}`}
-                        className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono bg-[#F0F2F5] border border-[#DADDE1] rounded-lg text-[#65676B] cursor-not-allowed"
                       />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label htmlFor="fb-full-name" className="text-sm font-medium text-slate-700">
+                        <label htmlFor="fb-full-name" className="text-sm font-medium text-[#050505]">
                           Full Name
                         </label>
-                        <span className="text-xs font-mono tabular-nums text-slate-400">
+                        <span className="text-xs font-mono tabular-nums text-[#65676B]">
                           {fullName.trim().length}/{SCHEMA_LIMITS.FULL_NAME_MAX}
                         </span>
                       </div>
@@ -1191,17 +1191,17 @@ export function FacebookProfileView({
                         maxLength={SCHEMA_LIMITS.FULL_NAME_MAX}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label htmlFor="fb-bio" className="text-sm font-medium text-slate-700">
+                      <label htmlFor="fb-bio" className="text-sm font-medium text-[#050505]">
                         Bio
                       </label>
-                      <span className="text-xs font-mono tabular-nums text-slate-400">
+                      <span className="text-xs font-mono tabular-nums text-[#65676B]">
                         {bio.trim().length}/{SCHEMA_LIMITS.BIO_MAX}
                       </span>
                     </div>
@@ -1212,13 +1212,13 @@ export function FacebookProfileView({
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Write a short bio visible on your profile"
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent resize-y"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20 resize-y"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label htmlFor="fb-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="fb-phone" className="block text-sm font-medium text-[#050505] mb-1.5">
                         Phone (Private)
                       </label>
                       <input
@@ -1228,12 +1228,12 @@ export function FacebookProfileView({
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+880..."
-                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="fb-location" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="fb-location" className="block text-sm font-medium text-[#050505] mb-1.5">
                         Location
                       </label>
                       <input
@@ -1243,12 +1243,12 @@ export function FacebookProfileView({
                         value={location}
                         onChange={(e) => setLocation(e.target.value)}
                         placeholder="City, Country"
-                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="fb-website" className="block text-sm font-medium text-slate-700 mb-1.5">
+                      <label htmlFor="fb-website" className="block text-sm font-medium text-[#050505] mb-1.5">
                         Website
                       </label>
                       <input
@@ -1258,7 +1258,7 @@ export function FacebookProfileView({
                         value={website}
                         onChange={(e) => setWebsite(e.target.value)}
                         placeholder="https://..."
-                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                       />
                     </div>
                   </div>
@@ -1267,7 +1267,7 @@ export function FacebookProfileView({
                     <button
                       type="submit"
                       disabled={savingForm}
-                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-60 transition-colors"
                     >
                       {savedNotice ? (
                         <>
@@ -1283,18 +1283,18 @@ export function FacebookProfileView({
               </section>
 
               {!profile?.emailVerified && (
-                <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5 sm:p-6 space-y-3">
+                  <h3 className="text-sm font-bold text-[#050505]">
                     Verify Email for Verified Badge
                   </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-[#65676B] leading-relaxed">
                     Verify{' '}
-                    <span className="font-mono text-slate-800">{profile?.email || user?.email}</span>{' '}
+                    <span className="font-mono text-[#050505]">{profile?.email || user?.email}</span>{' '}
                     to display a blue Verified Badge next to your name across MirBook.
                   </p>
 
                   {verifyMessage && (
-                    <p className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-xl px-3.5 py-2.5">
+                    <p className="text-xs font-medium text-[#1877F2] bg-[#E7F3FF] border border-[#1877F2]/20 rounded-xl px-3.5 py-2.5">
                       {verifyMessage}
                     </p>
                   )}
@@ -1304,7 +1304,7 @@ export function FacebookProfileView({
                       type="button"
                       disabled={verifyBusy}
                       onClick={() => void handleSendVerification()}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-50"
                     >
                       <MailCheck className="w-4 h-4" />
                       <span>Send Verification Email</span>
@@ -1313,7 +1313,7 @@ export function FacebookProfileView({
                       type="button"
                       disabled={verifyBusy}
                       onClick={() => void handleRefreshVerification()}
-                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] disabled:opacity-50"
                     >
                       <RefreshCw className="w-4 h-4" />
                       <span>Check Status</span>
@@ -1330,13 +1330,13 @@ export function FacebookProfileView({
 
       {/* SECTION 4: PROFILE VISITORS (Own Profile Only) */}
       {activeTab === 'visitors' && isOwnProfile && (
-        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+        <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#E4E6EB] flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-slate-700" />
-              <h3 className="text-sm font-semibold text-slate-900">Profile Visitors</h3>
+              <Eye className="w-4 h-4 text-[#1877F2]" />
+              <h3 className="text-sm font-bold text-[#050505]">Profile Visitors</h3>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-[#65676B]">
               {visitors.length} {visitors.length === 1 ? 'visit' : 'visits'}
             </span>
           </div>
@@ -1344,22 +1344,22 @@ export function FacebookProfileView({
           {visitorsLoading ? (
             <div className="p-6 space-y-3">
               {[1, 2].map((i) => (
-                <div key={i} className="h-12 bg-slate-100 rounded-xl animate-pulse" />
+                <div key={i} className="h-12 bg-[#F0F2F5] rounded-xl animate-pulse" />
               ))}
             </div>
           ) : visitors.length === 0 ? (
-            <div className="px-6 py-12 text-center text-xs text-slate-500">
+            <div className="px-6 py-12 text-center text-xs text-[#65676B]">
               No one has visited your profile yet. When another member opens your profile, their
               name and exact visit duration will appear here.
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-[#E4E6EB]/70">
               {visitors.map((visit) => (
                 <li key={visit.id}>
                   <button
                     type="button"
                     onClick={() => onViewProfile(visit.visitorUid)}
-                    className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                    className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F0F2F5]/70 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {visit.visitorPhotoURL ? (
@@ -1367,29 +1367,29 @@ export function FacebookProfileView({
                           src={visit.visitorPhotoURL}
                           alt={visit.visitorName}
                           referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                          className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                        <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
                           {visit.visitorName.charAt(0).toUpperCase()}
                         </div>
                       )}
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-semibold text-slate-900 truncate">
+                          <span className="text-sm font-semibold text-[#050505] truncate">
                             {visit.visitorName}
                           </span>
                           <MemberBadges isActive emailVerified={visit.visitorVerified} />
                         </div>
-                        <p className="text-xs font-mono text-slate-500 truncate">
+                        <p className="text-xs font-mono text-[#65676B] truncate">
                           @{visit.visitorUsername} · {formatVisitTime(visit.createdAt)}
                         </p>
                       </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-slate-700 whitespace-nowrap shrink-0">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#050505] whitespace-nowrap shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-[#1877F2]" />
                       <span>{formatDuration(visit.durationSeconds)}</span>
                     </span>
                   </button>
@@ -1403,26 +1403,26 @@ export function FacebookProfileView({
       {/* Photo Lightbox Modal */}
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setLightboxPhoto(null);
           }}
         >
-          <div className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-900">{lightboxPhoto.label}</span>
+          <div className="relative max-w-2xl w-full bg-white rounded-xl overflow-hidden shadow-2xl">
+            <div className="px-4 py-3 border-b border-[#E4E6EB] flex items-center justify-between gap-3">
+              <span className="text-xs font-bold text-[#050505]">{lightboxPhoto.label}</span>
               <button
                 type="button"
                 onClick={() => setLightboxPhoto(null)}
                 aria-label="Close photo preview"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#050505] hover:bg-[#F0F2F5]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="bg-slate-950 flex items-center justify-center max-h-[75vh]">
+            <div className="bg-black flex items-center justify-center max-h-[75vh]">
               <img
                 src={lightboxPhoto.src}
                 alt={lightboxPhoto.label}
@@ -1431,7 +1431,7 @@ export function FacebookProfileView({
               />
             </div>
             {lightboxPhoto.caption && (
-              <p className="p-4 text-sm text-slate-700 border-t border-slate-100 whitespace-pre-wrap break-words">
+              <p className="p-4 text-sm text-[#050505] border-t border-[#E4E6EB] whitespace-pre-wrap break-words">
                 {lightboxPhoto.caption}
               </p>
             )}

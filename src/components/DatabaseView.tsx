@@ -320,12 +320,12 @@ export function DatabaseView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {isSuperAdmin && directoryUsers.length > 0 && onSelectOwnerId && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-slate-900">Target Account Scope</p>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs font-semibold text-[#050505]">Target Account Scope</p>
+            <p className="text-xs text-[#65676B] mt-0.5">
               Select whose Firestore collection to view and manage.
             </p>
           </div>
@@ -333,7 +333,7 @@ export function DatabaseView({
             aria-label="Select target user"
             value={effectiveOwnerId}
             onChange={(e) => onSelectOwnerId(e.target.value)}
-            className="min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            className="min-h-[44px] px-3.5 py-2 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
           >
             {directoryUsers.map((u) => (
               <option key={u.uid} value={u.uid}>
@@ -346,14 +346,14 @@ export function DatabaseView({
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#65676B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search records by title, notes, or ID"
             aria-label="Search records"
-            className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-[#DADDE1] rounded-full text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
           />
         </div>
 
@@ -361,17 +361,17 @@ export function DatabaseView({
           <div
             role="group"
             aria-label="Filter by status"
-            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl"
+            className="inline-flex items-center gap-1 p-1 bg-[#E4E6EB] rounded-xl"
           >
             {(['all', 'active', 'archived'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg capitalize transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg capitalize transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] ${
                   statusFilter === tab
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1877F2] shadow-sm'
+                    : 'text-[#65676B] hover:text-[#050505]'
                 }`}
               >
                 {tab}
@@ -382,7 +382,7 @@ export function DatabaseView({
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>New Record</span>
@@ -390,46 +390,46 @@ export function DatabaseView({
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
+      <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E4E6EB] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs text-[#65676B] min-w-0">
             <span className="font-mono truncate">
               users/{effectiveOwnerId || '...'}/records
             </span>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-600 whitespace-nowrap shrink-0">
+          <span className="text-xs font-mono tabular-nums text-[#65676B] whitespace-nowrap shrink-0">
             {filteredRecords.length} {filteredRecords.length === 1 ? 'record' : 'records'}
           </span>
         </div>
 
         {loading ? (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E4E6EB]/70">
             {[1, 2, 3].map((row) => (
               <div key={row} className="px-5 py-4 flex items-center justify-between gap-4">
                 <div className="space-y-2 flex-1">
-                  <div className="h-4 w-44 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-3 w-72 max-w-full bg-slate-100 rounded animate-pulse" />
+                  <div className="h-4 w-44 bg-[#E4E6EB] rounded animate-pulse" />
+                  <div className="h-3 w-72 max-w-full bg-[#F0F2F5] rounded animate-pulse" />
                 </div>
-                <div className="h-4 w-20 bg-slate-100 rounded animate-pulse" />
+                <div className="h-4 w-20 bg-[#F0F2F5] rounded animate-pulse" />
               </div>
             ))}
           </div>
         ) : records.length === 0 ? (
           <div className="px-6 py-16 text-center">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto mb-4">
+            <div className="w-11 h-11 rounded-full bg-[#E7F3FF] text-[#1877F2] flex items-center justify-center mx-auto mb-4">
               <Database className="w-5 h-5" />
             </div>
-            <h3 className="text-base font-semibold text-slate-900 mb-1.5">
+            <h3 className="text-base font-semibold text-[#050505] mb-1.5">
               No records stored yet
             </h3>
-            <p className="text-sm text-slate-600 max-w-md mx-auto mb-6 leading-relaxed">
+            <p className="text-sm text-[#65676B] max-w-md mx-auto mb-6 leading-relaxed">
               This Firestore collection is currently empty. Create a record to save data in the
               cloud.
             </p>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
               <span>Create First Record</span>
@@ -437,8 +437,8 @@ export function DatabaseView({
           </div>
         ) : filteredRecords.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <p className="text-sm font-medium text-slate-900 mb-1">No matching records</p>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-sm font-semibold text-[#050505] mb-1">No matching records</p>
+            <p className="text-xs text-[#65676B] mb-4">
               Adjust your search query or status filter.
             </p>
             <button
@@ -447,13 +447,13 @@ export function DatabaseView({
                 setSearchQuery('');
                 setStatusFilter('all');
               }}
-              className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-4 py-2 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
             >
               Clear filters
             </button>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-[#E4E6EB]/70">
             {filteredRecords.map((record) => {
               const isBusy = busyRecordId === record.id;
               const isArchived = record.status === 'archived';
@@ -462,19 +462,19 @@ export function DatabaseView({
               return (
                 <li
                   key={record.id}
-                  className="px-4 sm:px-5 py-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="px-4 sm:px-5 py-4 hover:bg-[#F0F2F5]/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="text-sm font-semibold text-slate-900 truncate">
+                      <span className="text-sm font-semibold text-[#050505] truncate">
                         {record.title}
                       </span>
-                      <span aria-hidden="true" className="text-slate-300">
+                      <span aria-hidden="true" className="text-[#DADDE1]">
                         ·
                       </span>
                       <span
-                        className={`text-xs font-medium ${
-                          isArchived ? 'text-slate-500' : 'text-emerald-700'
+                        className={`text-xs font-semibold ${
+                          isArchived ? 'text-[#65676B]' : 'text-[#31A24C]'
                         }`}
                       >
                         {isArchived ? 'Archived' : 'Active'}
@@ -482,12 +482,12 @@ export function DatabaseView({
                     </div>
 
                     {record.notes && (
-                      <p className="text-sm text-slate-600 mt-1 line-clamp-2 break-words">
+                      <p className="text-sm text-[#65676B] mt-1 line-clamp-2 break-words">
                         {record.notes}
                       </p>
                     )}
 
-                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-2 font-mono tabular-nums">
+                    <div className="flex items-center gap-2 text-xs text-[#65676B] mt-2 font-mono tabular-nums">
                       <span className="truncate max-w-[140px] sm:max-w-[200px]">{record.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="whitespace-nowrap">
@@ -503,7 +503,7 @@ export function DatabaseView({
                         onClick={() => openEditModal(record)}
                         disabled={isBusy}
                         aria-label={`Edit ${record.title}`}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#1877F2] hover:bg-[#E7F3FF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
                       >
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -516,7 +516,7 @@ export function DatabaseView({
                         disabled={isBusy}
                         aria-label={`Archive ${record.title}`}
                         title="Archive record"
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-amber-700 hover:bg-amber-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
                       >
                         <Archive className="w-4 h-4" />
                       </button>
@@ -528,7 +528,7 @@ export function DatabaseView({
                           type="button"
                           onClick={() => void handleDelete(record.id)}
                           disabled={isBusy}
-                          className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                          className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-white bg-[#E41E3F] rounded-lg hover:bg-[#C81835] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Confirm</span>
@@ -538,7 +538,7 @@ export function DatabaseView({
                           onClick={() => setConfirmDeleteId(null)}
                           disabled={isBusy}
                           aria-label="Cancel delete"
-                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#65676B] hover:bg-[#F0F2F5] transition-colors"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -549,7 +549,7 @@ export function DatabaseView({
                         onClick={() => setConfirmDeleteId(record.id)}
                         disabled={isBusy}
                         aria-label={`Delete ${record.title}`}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -564,23 +564,23 @@ export function DatabaseView({
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="record-modal-title"
         >
-          <div className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4 sm:hidden" />
+          <div className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-xl border border-[#E4E6EB] p-6 sm:p-7 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="w-10 h-1 bg-[#DADDE1] rounded-full mx-auto mb-4 sm:hidden" />
 
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 id="record-modal-title" className="text-lg font-semibold text-slate-900">
+              <h2 id="record-modal-title" className="text-lg font-bold text-[#050505]">
                 {editingRecord ? 'Edit Record' : 'New Record'}
               </h2>
               <button
                 type="button"
                 onClick={closeModal}
                 aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#050505] hover:bg-[#F0F2F5] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -589,10 +589,10 @@ export function DatabaseView({
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="record-title" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="record-title" className="text-sm font-medium text-[#050505]">
                     Title
                   </label>
-                  <span className="text-xs font-mono tabular-nums text-slate-400">
+                  <span className="text-xs font-mono tabular-nums text-[#65676B]">
                     {titleInput.trim().length}/{SCHEMA_LIMITS.TITLE_MAX}
                   </span>
                 </div>
@@ -604,16 +604,16 @@ export function DatabaseView({
                   value={titleInput}
                   onChange={(e) => setTitleInput(e.target.value)}
                   placeholder="Enter a short title"
-                  className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="record-notes" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="record-notes" className="text-sm font-medium text-[#050505]">
                     Notes
                   </label>
-                  <span className="text-xs font-mono tabular-nums text-slate-400">
+                  <span className="text-xs font-mono tabular-nums text-[#65676B]">
                     {notesInput.trim().length}/{SCHEMA_LIMITS.NOTES_MAX}
                   </span>
                 </div>
@@ -624,12 +624,12 @@ export function DatabaseView({
                   value={notesInput}
                   onChange={(e) => setNotesInput(e.target.value)}
                   placeholder="Optional details stored in Firestore"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent resize-y"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#DADDE1] rounded-lg text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20 resize-y"
                 />
               </div>
 
               {formError && (
-                <p role="alert" className="text-xs text-red-600">
+                <p role="alert" className="text-xs text-[#E41E3F]">
                   {formError}
                 </p>
               )}
@@ -639,14 +639,14 @@ export function DatabaseView({
                   type="button"
                   onClick={closeModal}
                   disabled={submitting}
-                  className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-4 py-2 text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-5 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
                 >
                   {submitting
                     ? 'Saving...'

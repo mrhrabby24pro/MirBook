@@ -297,7 +297,7 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
   const canDelete = isSuperAdmin || post.authorUid === currentUid;
 
   return (
-    <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+    <article className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
       <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
         <button
           type="button"
@@ -309,22 +309,22 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
               src={post.authorPhotoURL}
               alt={post.authorName}
               referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+              className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
               {post.authorName.charAt(0).toUpperCase()}
             </div>
           )}
 
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-semibold text-slate-900 group-hover:underline truncate">
+              <span className="text-[15px] font-semibold text-[#050505] group-hover:underline truncate">
                 {post.authorName}
               </span>
               <MemberBadges isActive emailVerified={post.authorVerified} />
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+            <div className="flex items-center gap-1.5 text-xs text-[#65676B]">
               <span className="font-mono">@{post.authorUsername}</span>
               <span aria-hidden="true">·</span>
               <span>{formatRelativeTime(post.createdAt)}</span>
@@ -339,7 +339,7 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleDeletePost()}
-                className="min-h-[36px] px-2.5 py-1 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 inline-flex items-center gap-1"
+                className="min-h-[36px] px-2.5 py-1 text-xs font-semibold text-white bg-[#E41E3F] rounded-lg hover:bg-[#C81835] inline-flex items-center gap-1"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -349,7 +349,7 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                 disabled={deleting}
                 onClick={() => setConfirmDelete(false)}
                 aria-label="Cancel delete"
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-[#65676B] hover:bg-[#F0F2F5]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -359,7 +359,7 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
               type="button"
               onClick={() => setConfirmDelete(true)}
               aria-label="Delete post"
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors shrink-0"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -367,13 +367,13 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
       </div>
 
       {post.caption && (
-        <p className="px-4 sm:px-5 pb-4 text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+        <p className="px-4 sm:px-5 pb-3.5 text-[15px] text-[#050505] whitespace-pre-wrap break-words leading-relaxed">
           {post.caption}
         </p>
       )}
 
       {post.imageURL && (
-        <div className="bg-slate-100 border-y border-slate-100">
+        <div className="bg-[#F0F2F5] border-y border-[#E4E6EB]">
           <img
             src={post.imageURL}
             alt={`Post by ${post.authorName}`}
@@ -384,15 +384,15 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
       )}
 
       {/* Actions Bar */}
-      <div className="px-4 sm:px-5 py-3 flex items-center gap-3 border-t border-slate-100">
+      <div className="px-3 sm:px-4 py-1.5 grid grid-cols-2 gap-1 border-t border-[#E4E6EB]">
         <button
           type="button"
           disabled={likeBusy}
           onClick={() => void toggleLike()}
-          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
             hasLiked
-              ? 'bg-rose-50 text-rose-600 border border-rose-200'
-              : 'text-slate-600 hover:bg-slate-100 border border-transparent'
+              ? 'bg-[#E7F3FF] text-[#1877F2]'
+              : 'text-[#65676B] hover:bg-[#F0F2F5]'
           }`}
         >
           <Heart className="w-4 h-4" fill={hasLiked ? 'currentColor' : 'none'} />
@@ -403,10 +403,10 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
         <button
           type="button"
           onClick={() => setCommentsOpen((prev) => !prev)}
-          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
             commentsOpen
-              ? 'bg-slate-100 text-slate-900'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-[#E7F3FF] text-[#1877F2]'
+              : 'text-[#65676B] hover:bg-[#F0F2F5]'
           }`}
         >
           <MessageCircle className="w-4 h-4" />
@@ -417,19 +417,19 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
 
       {/* Expandable Comments */}
       {commentsOpen && (
-        <div className="px-4 sm:px-5 py-4 bg-slate-50/70 border-t border-slate-100 space-y-3">
+        <div className="px-4 sm:px-5 py-3.5 bg-white border-t border-[#E4E6EB] space-y-3">
           {commentsLoading ? (
-            <p className="text-xs text-slate-500">Loading comments...</p>
+            <p className="text-xs text-[#65676B]">Loading comments...</p>
           ) : comments.length === 0 ? (
-            <p className="text-xs text-slate-500">No comments yet. Be the first to reply.</p>
+            <p className="text-xs text-[#65676B]">No comments yet. Be the first to reply.</p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-2.5">
               {comments.map((comment) => (
-                <li key={comment.id} className="flex items-start gap-2.5">
+                <li key={comment.id} className="flex items-start gap-2">
                   <button
                     type="button"
                     onClick={() => onViewProfile(comment.authorUid)}
-                    className="shrink-0"
+                    className="shrink-0 mt-0.5"
                     aria-label={`View ${comment.authorName}'s profile`}
                   >
                     {comment.authorPhotoURL ? (
@@ -437,29 +437,29 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
                         src={comment.authorPhotoURL}
                         alt={comment.authorName}
                         referrerPolicy="no-referrer"
-                        className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                        className="w-8 h-8 rounded-full object-cover border border-[#E4E6EB]"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-[11px] font-semibold">
+                      <div className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold">
                         {comment.authorName.charAt(0).toUpperCase()}
                       </div>
                     )}
                   </button>
-                  <div className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2">
+                  <div className="flex-1 min-w-0 bg-[#F0F2F5] rounded-2xl px-3.5 py-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         onClick={() => onViewProfile(comment.authorUid)}
-                        className="text-xs font-semibold text-slate-900 hover:underline"
+                        className="text-xs font-semibold text-[#050505] hover:underline"
                       >
                         {comment.authorName}
                       </button>
                       <MemberBadges isActive emailVerified={comment.authorVerified} />
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-[#65676B]">
                         {formatRelativeTime(comment.createdAt)}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-700 mt-1 break-words leading-relaxed">
+                    <p className="text-[13px] text-[#050505] mt-0.5 break-words leading-relaxed">
                       {comment.text}
                     </p>
                   </div>
@@ -476,13 +476,13 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
               onChange={(e) => setCommentText(e.target.value)}
               placeholder="Write a comment..."
               aria-label="Write a comment"
-              className="flex-1 min-h-[40px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+              className="flex-1 min-h-[40px] px-4 py-1.5 text-xs sm:text-sm bg-[#F0F2F5] border border-transparent rounded-full text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:bg-white focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
             />
             <button
               type="submit"
               disabled={commentBusy || !commentText.trim()}
               aria-label="Post comment"
-              className="min-h-[40px] px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-white bg-[#1877F2] rounded-full hover:bg-[#166FE5] disabled:opacity-50 inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Reply</span>
@@ -618,9 +618,9 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-4">
       {/* Create Post Composer */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+      <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-4 sm:p-5">
         <form onSubmit={(e) => void handleCreatePost(e)} className="space-y-3">
           <div className="flex items-start gap-3">
             {profile?.photoURL || user?.photoURL ? (
@@ -628,10 +628,10 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
                 src={profile?.photoURL || user?.photoURL || ''}
                 alt={profile?.fullName || 'Your avatar'}
                 referrerPolicy="no-referrer"
-                className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+              <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
                 {(profile?.fullName || 'M').charAt(0).toUpperCase()}
               </div>
             )}
@@ -641,14 +641,14 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
               maxLength={SCHEMA_LIMITS.POST_CAPTION_MAX}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              placeholder={`Share an update or photo with MirBook, ${profile?.fullName.split(' ')[0] ?? 'friend'}...`}
+              placeholder={`What's on your mind, ${profile?.fullName.split(' ')[0] ?? 'friend'}?`}
               aria-label="Create a post"
-              className="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent resize-y"
+              className="flex-1 px-4 py-2.5 text-sm bg-[#F0F2F5] border border-transparent rounded-2xl text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:bg-white focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20 resize-y"
             />
           </div>
 
           {selectedImage && (
-            <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+            <div className="relative rounded-xl overflow-hidden border border-[#E4E6EB] bg-[#F0F2F5]">
               <img
                 src={selectedImage}
                 alt="Selected upload preview"
@@ -658,7 +658,7 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
                 type="button"
                 onClick={() => setSelectedImage(null)}
                 aria-label="Remove selected photo"
-                className="absolute top-2.5 right-2.5 min-h-[36px] min-w-[36px] rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900"
+                className="absolute top-2.5 right-2.5 min-h-[36px] min-w-[36px] rounded-full bg-[#050505]/70 text-white flex items-center justify-center hover:bg-[#050505]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -666,12 +666,12 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
           )}
 
           {composerError && (
-            <p role="alert" className="text-xs text-red-600">
+            <p role="alert" className="text-xs text-[#E41E3F]">
               {composerError}
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E4E6EB]">
             <div>
               <input
                 ref={fileInputRef}
@@ -683,17 +683,17 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[40px] px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors"
+                className="min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#65676B] bg-transparent rounded-lg hover:bg-[#F0F2F5] inline-flex items-center gap-2 transition-colors"
               >
-                <ImagePlus className="w-4 h-4 text-indigo-600" />
-                <span>Add Photo</span>
+                <ImagePlus className="w-5 h-5 text-[#45BD62]" />
+                <span>Photo</span>
               </button>
             </div>
 
             <button
               type="submit"
               disabled={posting || (!caption.trim() && !selectedImage)}
-              className="min-h-[40px] px-5 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
             >
               {posting ? 'Posting...' : 'Publish Post'}
             </button>
@@ -705,27 +705,27 @@ export function FeedView({ onViewProfile }: FeedViewProps) {
       {loading ? (
         <div className="space-y-4">
           {[1, 2].map((i) => (
-            <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <div key={i} className="bg-white border border-[#E4E6EB] rounded-xl p-5 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.08)]">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-slate-100 animate-pulse" />
+                <div className="w-10 h-10 rounded-full bg-[#E4E6EB] animate-pulse" />
                 <div className="space-y-1.5">
-                  <div className="h-3.5 w-32 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-3 w-20 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-3.5 w-32 bg-[#E4E6EB] rounded animate-pulse" />
+                  <div className="h-3 w-20 bg-[#F0F2F5] rounded animate-pulse" />
                 </div>
               </div>
-              <div className="h-24 w-full bg-slate-100 rounded-xl animate-pulse" />
+              <div className="h-24 w-full bg-[#F0F2F5] rounded-xl animate-pulse" />
             </div>
           ))}
         </div>
       ) : posts.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl px-6 py-14 text-center">
-          <p className="text-sm font-semibold text-slate-900">No posts yet</p>
-          <p className="text-xs text-slate-500 mt-1">
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] px-6 py-14 text-center">
+          <p className="text-sm font-semibold text-[#050505]">No posts yet</p>
+          <p className="text-xs text-[#65676B] mt-1">
             Publish the first text or photo post for everyone on MirBook to see.
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {posts.map((post) => (
             <PostCard
               key={post.id}

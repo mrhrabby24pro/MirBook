@@ -172,8 +172,8 @@ function AppShell() {
 
   if (!authReady || (user && !profileReady)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+      <div className="min-h-screen bg-[#F0F2F5] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 text-sm font-semibold text-[#65676B]">
           <MirBookLogo size="sm" />
           <span>Loading MirBook...</span>
         </div>
@@ -256,14 +256,14 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F0F2F5] flex flex-col lg:flex-row">
       <OnlineGuardBanner />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
-        <div className="h-14 px-5 border-b border-slate-200 flex items-center gap-2.5">
+      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-[#E4E6EB]">
+        <div className="h-14 px-5 border-b border-[#E4E6EB] flex items-center gap-2.5">
           <MirBookLogo size="sm" />
-          <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+          <span className="text-lg font-extrabold tracking-tight text-[#1877F2] whitespace-nowrap shrink-0">
             MirBook
           </span>
         </div>
@@ -277,22 +277,22 @@ function AppShell() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectSection(item.id)}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between gap-3 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between gap-3 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] ${
                   isActive
-                    ? 'bg-slate-900 text-white'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    ? 'bg-[#E7F3FF] text-[#1877F2]'
+                    : 'text-[#050505] hover:bg-[#F0F2F5]'
                 }`}
               >
                 <span className="flex items-center gap-3">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-[#1877F2]' : 'text-[#65676B]'
+                    }`}
+                  />
                   <span>{item.label}</span>
                 </span>
                 {item.id === 'notifications' && unreadCount > 0 && (
-                  <span
-                    className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-full ${
-                      isActive ? 'bg-white text-slate-900' : 'bg-indigo-600 text-white'
-                    }`}
-                  >
+                  <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-full bg-[#E41E3F] text-white">
                     {unreadCount}
                   </span>
                 )}
@@ -301,7 +301,7 @@ function AppShell() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 space-y-2">
+        <div className="p-3 border-t border-[#E4E6EB] space-y-2">
           <div className="px-1">
             <PWAInstallButton variant="compact" />
           </div>
@@ -311,16 +311,16 @@ function AppShell() {
                 src={profile?.photoURL || user.photoURL || ''}
                 alt={profile?.fullName || 'Avatar'}
                 referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-8 h-8 rounded-full object-cover border border-[#E4E6EB] shrink-0"
               />
             ) : (
-              <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
                 {(profile?.fullName || user.displayName || 'M').charAt(0).toUpperCase()}
               </div>
             )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <p className="text-xs font-semibold text-slate-900 truncate">
+                <p className="text-xs font-semibold text-[#050505] truncate">
                   {profile?.fullName || user.displayName || 'User'}
                 </p>
                 <MemberBadges
@@ -328,7 +328,7 @@ function AppShell() {
                   emailVerified={Boolean(profile?.emailVerified)}
                 />
               </div>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-xs text-[#65676B] truncate">
                 {isSuperAdmin ? 'Super Admin' : `@${profile?.username || 'member'}`}
               </p>
             </div>
@@ -336,7 +336,7 @@ function AppShell() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+            className="w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#050505] bg-[#E4E6EB] hover:bg-[#D8DADF] flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2]"
           >
             <LogOut className="w-4 h-4 shrink-0" />
             <span>Sign Out</span>
@@ -347,18 +347,18 @@ function AppShell() {
       {/* Main Column */}
       <div className="flex-1 lg:pl-60 flex flex-col min-h-screen">
         {/* Sticky Top Header */}
-        <header className="sticky top-0 z-30 h-13 lg:h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-white border-b border-[#E4E6EB] shadow-[0_1px_2px_rgba(0,0,0,0.05)] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="lg:hidden flex items-center gap-2 shrink-0">
               <MirBookLogo size="sm" />
-              <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              <span className="text-base font-extrabold tracking-tight text-[#1877F2] whitespace-nowrap">
                 MirBook
               </span>
-              <span aria-hidden="true" className="text-slate-300">
+              <span aria-hidden="true" className="text-[#DADDE1]">
                 /
               </span>
             </div>
-            <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
+            <h1 className="text-sm sm:text-base font-bold text-[#050505] truncate">
               {sectionTitle}
             </h1>
           </div>
@@ -368,15 +368,15 @@ function AppShell() {
               type="button"
               onClick={() => handleSelectSection('notifications')}
               aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-              className={`relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border transition-colors ${
+              className={`relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full transition-colors ${
                 !viewingProfileUid && activeSection === 'notifications'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#E7F3FF] text-[#1877F2]'
+                  : 'bg-[#E4E6EB] text-[#050505] hover:bg-[#D8DADF]'
               }`}
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px] font-mono font-semibold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#E41E3F] text-white text-[10px] font-mono font-bold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -386,7 +386,7 @@ function AppShell() {
               <button
                 type="button"
                 onClick={handleHeaderAction}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>New Record</span>
@@ -397,7 +397,7 @@ function AppShell() {
 
         {/* Live Floating Notification Toast */}
         {toastNotification && (
-          <div className="fixed top-16 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white border border-slate-200 rounded-2xl p-3.5 shadow-lg flex items-start gap-3">
+          <div className="fixed top-16 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white border border-[#E4E6EB] rounded-xl p-3.5 shadow-lg flex items-start gap-3">
             <button
               type="button"
               onClick={() => handleToastClick(toastNotification)}
@@ -408,18 +408,18 @@ function AppShell() {
                   src={toastNotification.senderPhotoURL}
                   alt={toastNotification.senderName}
                   referrerPolicy="no-referrer"
-                  className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                  className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
                   {toastNotification.senderName.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-900 truncate">
+                <p className="text-xs font-semibold text-[#050505] truncate">
                   {toastNotification.senderName}
                 </p>
-                <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                <p className="text-xs text-[#65676B] mt-0.5 line-clamp-2">
                   {toastNotification.text}
                 </p>
               </div>
@@ -428,7 +428,7 @@ function AppShell() {
               type="button"
               onClick={() => setToastNotification(null)}
               aria-label="Dismiss notification"
-              className="p-1 text-slate-400 hover:text-slate-700 shrink-0"
+              className="p-1 text-[#65676B] hover:text-[#050505] shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -512,7 +512,7 @@ function AppShell() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#E4E6EB] pb-safe"
       >
         <div
           className={`grid h-16 items-center ${
@@ -527,19 +527,19 @@ function AppShell() {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectSection(item.id)}
-                className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 ${
-                  isActive ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-900'
+                className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1877F2] ${
+                  isActive ? 'text-[#1877F2]' : 'text-[#65676B] hover:text-[#050505]'
                 }`}
               >
                 <div className="relative">
                   <Icon className="w-5 h-5" strokeWidth={isActive ? 2.25 : 1.75} />
                   {item.id === 'notifications' && unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                    <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#E41E3F] text-white text-[9px] font-mono font-bold flex items-center justify-center">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </div>
-                <span className="text-[11px] font-medium tracking-tight whitespace-nowrap">
+                <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
                   {item.shortLabel}
                 </span>
               </button>

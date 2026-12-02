@@ -23,7 +23,7 @@ export function MemberBadges({
         <span
           title="Active Member"
           aria-label="Active Member"
-          className="inline-flex items-center gap-1 text-emerald-700"
+          className="inline-flex items-center gap-1 text-[#31A24C]"
         >
           <UserCheck className={iconSize} />
           {showLabels && <span className="text-xs font-medium">Active</span>}
@@ -33,7 +33,7 @@ export function MemberBadges({
         <span
           title="Verified Email"
           aria-label="Verified Email"
-          className="inline-flex items-center gap-1 text-blue-600"
+          className="inline-flex items-center gap-1 text-[#1877F2]"
         >
           <BadgeCheck className={iconSize} />
           {showLabels && <span className="text-xs font-medium">Verified</span>}

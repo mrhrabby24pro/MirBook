@@ -49,20 +49,20 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
         <button
           type="button"
           onClick={handleAction}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] whitespace-nowrap shrink-0"
         >
           <Download className="w-4 h-4" />
           <span>{isIOS && !isInstallable ? 'Install on iOS' : 'Install App'}</span>
         </button>
       ) : (
-        <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <section className="bg-white border border-[#E4E6EB] rounded-xl p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-full bg-[#E7F3FF] text-[#1877F2] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Install on Phone or Desktop</h3>
-              <p className="text-sm text-slate-600 mt-1 leading-relaxed">
+              <h3 className="text-sm font-semibold text-[#050505]">Install on Phone or Desktop</h3>
+              <p className="text-sm text-[#65676B] mt-1 leading-relaxed">
                 Install MirBook to your Android home screen or desktop app launcher. Runs in
                 standalone full-screen mode with live online sync.
               </p>
@@ -72,7 +72,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
           <button
             type="button"
             onClick={handleAction}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             <span>{isInstallable ? 'Install App' : 'How to Install'}</span>
@@ -82,15 +82,15 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
         >
-          <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 p-6 shadow-xl">
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4 sm:hidden" />
+          <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-xl border border-[#DADDE1] p-6 shadow-xl">
+            <div className="w-10 h-1 bg-[#CCD0D5] rounded-full mx-auto mb-4 sm:hidden" />
             <div className="flex items-center justify-between gap-4 mb-3">
-              <h3 id="pwa-guide-title" className="text-base font-semibold text-slate-900">
+              <h3 id="pwa-guide-title" className="text-base font-semibold text-[#050505]">
                 {isIOS
                   ? 'Install on iPhone / iPad'
                   : isAndroid
@@ -101,48 +101,48 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
                 type="button"
                 onClick={() => setShowGuide(false)}
                 aria-label="Close instructions"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full bg-[#E4E6EB] text-[#050505] hover:bg-[#D8DADF] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {isIOS ? (
-              <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside leading-relaxed">
+              <ol className="space-y-2 text-sm text-[#65676B] list-decimal list-inside leading-relaxed">
                 <li>
-                  Tap the <strong className="font-semibold text-slate-900">Share</strong> button in
+                  Tap the <strong className="font-semibold text-[#050505]">Share</strong> button in
                   Safari.
                 </li>
                 <li>
                   Scroll down and tap{' '}
-                  <strong className="font-semibold text-slate-900">Add to Home Screen</strong>.
+                  <strong className="font-semibold text-[#050505]">Add to Home Screen</strong>.
                 </li>
                 <li>
-                  Tap <strong className="font-semibold text-slate-900">Add</strong> to launch
+                  Tap <strong className="font-semibold text-[#050505]">Add</strong> to launch
                   MirBook like a native app.
                 </li>
               </ol>
             ) : isAndroid ? (
-              <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside leading-relaxed">
+              <ol className="space-y-2 text-sm text-[#65676B] list-decimal list-inside leading-relaxed">
                 <li>
-                  Open this deployed URL in <strong className="font-semibold text-slate-900">Chrome</strong> on Android.
+                  Open this deployed URL in <strong className="font-semibold text-[#050505]">Chrome</strong> on Android.
                 </li>
                 <li>
-                  Tap the <strong className="font-semibold text-slate-900">⋮ Menu</strong> icon in
+                  Tap the <strong className="font-semibold text-[#050505]">⋮ Menu</strong> icon in
                   the top-right corner.
                 </li>
                 <li>
-                  Tap <strong className="font-semibold text-slate-900">Install app</strong> (or{' '}
-                  <strong className="font-semibold text-slate-900">Add to Home screen</strong>).
+                  Tap <strong className="font-semibold text-[#050505]">Install app</strong> (or{' '}
+                  <strong className="font-semibold text-[#050505]">Add to Home screen</strong>).
                 </li>
               </ol>
             ) : (
-              <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside leading-relaxed">
+              <ol className="space-y-2 text-sm text-[#65676B] list-decimal list-inside leading-relaxed">
                 <li>
                   Open the deployed site directly in Chrome or Edge (outside an embedded iframe).
                 </li>
                 <li>
-                  Click the <strong className="font-semibold text-slate-900">Install</strong> icon
+                  Click the <strong className="font-semibold text-[#050505]">Install</strong> icon
                   in the browser address bar or menu.
                 </li>
               </ol>
@@ -151,7 +151,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="mt-5 w-full min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors"
+              className="mt-5 w-full min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors"
             >
               Got it
             </button>

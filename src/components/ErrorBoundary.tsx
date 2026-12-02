@@ -45,19 +45,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   public render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-            <div className="w-10 h-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center mb-4">
+        <div className="min-h-screen bg-[#F0F2F5] flex items-center justify-center p-6">
+          <div className="w-full max-w-md bg-white border border-[#E4E6EB] rounded-xl shadow-[0_2px_4px_rgba(0,0,0,0.08)] p-6 sm:p-8">
+            <div className="w-10 h-10 rounded-full bg-red-50 text-[#E41E3F] flex items-center justify-center mb-4">
               <AlertTriangle className="w-5 h-5" />
             </div>
-            <h1 className="text-lg font-semibold text-slate-900 mb-2">Something went wrong</h1>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6 break-words">
+            <h1 className="text-lg font-bold text-[#050505] mb-2">Something went wrong</h1>
+            <p className="text-sm text-[#65676B] leading-relaxed mb-6 break-words">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={this.handleReset}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Try again</span>

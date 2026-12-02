@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'MirBook',
           description:
             'MirBook online workspace with Firebase Authentication, signup approval, and data management.',
-          theme_color: '#0f172a',
-          background_color: '#f8fafc',
+          theme_color: '#1877F2',
+          background_color: '#F0F2F5',
           display: 'standalone',
           orientation: 'any',
           start_url: '/',

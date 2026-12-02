@@ -61,13 +61,13 @@ function formatNotifTime(ts: Timestamp | null): string {
 function NotificationTypeIcon({ type }: { type: NotificationItem['type'] }) {
   switch (type) {
     case 'message':
-      return <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />;
+      return <MessageSquare className="w-3.5 h-3.5 text-[#1877F2]" />;
     case 'profile_visit':
-      return <Eye className="w-3.5 h-3.5 text-amber-600" />;
+      return <Eye className="w-3.5 h-3.5 text-[#1877F2]" />;
     case 'post_like':
-      return <Heart className="w-3.5 h-3.5 text-rose-600" />;
+      return <Heart className="w-3.5 h-3.5 text-[#E41E3F]" />;
     case 'post_comment':
-      return <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />;
+      return <MessageCircle className="w-3.5 h-3.5 text-[#31A24C]" />;
   }
 }
 
@@ -136,12 +136,12 @@ export function NotificationsView({
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+      <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#E4E6EB] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <Bell className="w-4 h-4 text-slate-700" />
-            <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <Bell className="w-4 h-4 text-[#1877F2]" />
+            <h2 className="text-base font-bold text-[#050505]">Notifications</h2>
+            <span className="text-xs font-mono tabular-nums text-[#65676B]">
               ({unreadItems.length} unread)
             </span>
           </div>
@@ -151,9 +151,9 @@ export function NotificationsView({
               type="button"
               disabled={busy}
               onClick={() => void handleMarkAllRead()}
-              className="min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <CheckCheck className="w-3.5 h-3.5" />
+              <CheckCheck className="w-3.5 h-3.5 text-[#1877F2]" />
               <span>Mark all read</span>
             </button>
           )}
@@ -162,27 +162,27 @@ export function NotificationsView({
         {loading ? (
           <div className="p-5 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-14 rounded-xl bg-slate-100 animate-pulse" />
+              <div key={i} className="h-14 rounded-xl bg-[#F0F2F5] animate-pulse" />
             ))}
           </div>
         ) : notifications.length === 0 ? (
           <div className="px-6 py-14 text-center">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
+            <div className="w-11 h-11 rounded-full bg-[#E7F3FF] text-[#1877F2] flex items-center justify-center mx-auto mb-3">
               <Bell className="w-5 h-5" />
             </div>
-            <p className="text-sm font-semibold text-slate-900">No notifications yet</p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm font-semibold text-[#050505]">No notifications yet</p>
+            <p className="text-xs text-[#65676B] mt-1">
               You will be notified here when someone messages you, visits your profile, or likes and
               comments on your posts.
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-[#E4E6EB]/70">
             {notifications.map((item) => (
               <li
                 key={item.id}
                 className={`px-4 sm:px-5 py-3.5 flex items-start gap-3 transition-colors ${
-                  item.isRead ? 'bg-white' : 'bg-indigo-50/45'
+                  item.isRead ? 'bg-white hover:bg-[#F0F2F5]/60' : 'bg-[#E7F3FF]/65 hover:bg-[#E7F3FF]'
                 }`}
               >
                 <button
@@ -195,10 +195,10 @@ export function NotificationsView({
                       src={item.senderPhotoURL}
                       alt={item.senderName}
                       referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
                       {item.senderName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -206,27 +206,29 @@ export function NotificationsView({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <NotificationTypeIcon type={item.type} />
-                      <span className="text-sm font-semibold text-slate-900 truncate">
+                      <span className="text-sm font-semibold text-[#050505] truncate">
                         {item.senderName}
                       </span>
-                      <span className="text-xs font-mono text-slate-500">
+                      <span className="text-xs font-mono text-[#65676B]">
                         @{item.senderUsername}
                       </span>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-slate-700 mt-0.5 break-words">
+                    <p className="text-xs sm:text-sm text-[#050505] mt-0.5 break-words">
                       {item.text}
                     </p>
 
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1">
-                      <span>{formatNotifTime(item.createdAt)}</span>
+                    <div className="flex items-center gap-2 text-[11px] text-[#65676B] mt-1">
+                      <span className={!item.isRead ? 'text-[#1877F2] font-semibold' : ''}>
+                        {formatNotifTime(item.createdAt)}
+                      </span>
                       {item.type === 'profile_visit' &&
                         typeof item.visitDurationSec === 'number' &&
                         item.visitDurationSec > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-700">
-                              <Clock className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#050505]">
+                              <Clock className="w-3 h-3 text-[#1877F2]" />
                               <span>Stayed {formatDuration(item.visitDurationSec)}</span>
                             </span>
                           </>
@@ -239,7 +241,7 @@ export function NotificationsView({
                   type="button"
                   onClick={() => void handleDelete(item.id)}
                   aria-label="Remove notification"
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
+                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

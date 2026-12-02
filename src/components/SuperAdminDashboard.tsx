@@ -210,23 +210,23 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Pending Approvals</p>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5">
+          <p className="text-xs font-medium text-[#65676B]">Pending Approvals</p>
+          <p className="text-2xl font-bold text-[#050505] font-mono tabular-nums mt-1">
             {counts.pending}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Active Members</p>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5">
+          <p className="text-xs font-medium text-[#65676B]">Active Members</p>
+          <p className="text-2xl font-bold text-[#31A24C] font-mono tabular-nums mt-1">
             {counts.active}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <p className="text-xs font-medium text-slate-500">Total Registered Profiles</p>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+        <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] p-5">
+          <p className="text-xs font-medium text-[#65676B]">Total Registered Profiles</p>
+          <p className="text-2xl font-bold text-[#1877F2] font-mono tabular-nums mt-1">
             {counts.total}
           </p>
         </div>
@@ -234,21 +234,21 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#65676B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by username, name, or email"
             aria-label="Search users"
-            className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-[#DADDE1] rounded-full text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
           />
         </div>
 
         <div
           role="group"
           aria-label="Filter users"
-          className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto"
+          className="inline-flex items-center gap-1 p-1 bg-[#E4E6EB] rounded-xl overflow-x-auto"
         >
           {(
             [
@@ -262,10 +262,10 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1877F2] ${
                 filter === tab.id
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#1877F2] shadow-sm'
+                  : 'text-[#65676B] hover:text-[#050505]'
               }`}
             >
               {tab.label}
@@ -279,8 +279,8 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
           role="status"
           className={`rounded-xl px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 border ${
             actionNotice.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-slate-100 border-slate-200 text-slate-800'
+              ? 'bg-[#E7F3FF] border-[#1877F2]/25 text-[#1877F2]'
+              : 'bg-white border-[#E4E6EB] text-[#050505]'
           }`}
         >
           <span>{actionNotice.text}</span>
@@ -295,38 +295,38 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-            <ShieldCheck className="w-4 h-4 text-indigo-600" />
+      <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E4E6EB] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#050505]">
+            <ShieldCheck className="w-4 h-4 text-[#1877F2]" />
             <span>MirBook User Approvals & Accounts</span>
           </div>
-          <span className="text-xs font-mono tabular-nums text-slate-500">
+          <span className="text-xs font-mono tabular-nums text-[#65676B]">
             {filteredUsers.length} shown
           </span>
         </div>
 
         {loading ? (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[#E4E6EB]/70">
             {[1, 2, 3].map((row) => (
               <div key={row} className="px-5 py-4 flex items-center justify-between gap-4">
                 <div className="space-y-2 flex-1">
-                  <div className="h-4 w-44 bg-slate-100 rounded animate-pulse" />
-                  <div className="h-3 w-64 max-w-full bg-slate-100 rounded animate-pulse" />
+                  <div className="h-4 w-44 bg-[#E4E6EB] rounded animate-pulse" />
+                  <div className="h-3 w-64 max-w-full bg-[#F0F2F5] rounded animate-pulse" />
                 </div>
-                <div className="h-8 w-24 bg-slate-100 rounded animate-pulse" />
+                <div className="h-8 w-24 bg-[#F0F2F5] rounded animate-pulse" />
               </div>
             ))}
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="px-6 py-14 text-center">
-            <p className="text-sm font-medium text-slate-900">No matching users</p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-sm font-semibold text-[#050505]">No matching users</p>
+            <p className="text-xs text-[#65676B] mt-1">
               New profile signups will appear here for your approval.
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-[#E4E6EB]/70">
             {filteredUsers.map((item) => {
               const isBusy = busyUid === item.uid;
               const isSelfAdmin = item.role === 'super_admin';
@@ -335,7 +335,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
               return (
                 <li
                   key={item.uid}
-                  className="px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                  className="px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-[#F0F2F5]/60 transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     {item.photoURL ? (
@@ -343,44 +343,44 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                         src={item.photoURL}
                         alt={item.fullName}
                         referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                        className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
                         {item.fullName.charAt(0).toUpperCase()}
                       </div>
                     )}
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
+                        <span className="text-sm font-semibold text-[#050505] truncate">
                           {item.fullName}
                         </span>
                         <MemberBadges
                           isActive={item.status === 'active'}
                           emailVerified={item.emailVerified}
                         />
-                        <span className="text-xs font-mono text-slate-500">
+                        <span className="text-xs font-mono text-[#65676B]">
                           @{item.username}
                         </span>
-                        <span aria-hidden="true" className="text-slate-300">
+                        <span aria-hidden="true" className="text-[#DADDE1]">
                           ·
                         </span>
                         <span
-                          className={`text-xs font-medium capitalize ${
+                          className={`text-xs font-semibold capitalize ${
                             item.status === 'active'
-                              ? 'text-emerald-700'
+                              ? 'text-[#31A24C]'
                               : item.status === 'pending'
                                 ? 'text-amber-700'
-                                : 'text-red-700'
+                                : 'text-[#E41E3F]'
                           }`}
                         >
                           {item.status}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
-                        <span className="font-mono text-slate-700 break-all">{item.email}</span>
+                      <div className="flex items-center gap-2 text-xs text-[#65676B] mt-1 flex-wrap">
+                        <span className="font-mono text-[#050505] break-all">{item.email}</span>
                         <span aria-hidden="true">·</span>
                         <span>
                           {item.authProvider === 'google' ? 'Google Auth' : 'Password Signup'}
@@ -400,7 +400,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                           type="button"
                           disabled={isBusy}
                           onClick={() => void updateUserStatus(item, 'active')}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold text-white bg-[#42B72A] rounded-lg hover:bg-[#36A420] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
                           <span>Approve</span>
@@ -409,7 +409,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                           type="button"
                           disabled={isBusy}
                           onClick={() => void updateUserStatus(item, 'rejected')}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Reject</span>
@@ -422,7 +422,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                         type="button"
                         disabled={isBusy}
                         onClick={() => void updateUserStatus(item, 'suspended')}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
                       >
                         <Ban className="w-3.5 h-3.5" />
                         <span>Suspend</span>
@@ -435,7 +435,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                           type="button"
                           disabled={isBusy}
                           onClick={() => void updateUserStatus(item, 'active')}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
                         >
                           <UserCheck className="w-3.5 h-3.5" />
                           <span>Activate</span>
@@ -445,9 +445,9 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                     <button
                       type="button"
                       onClick={() => onOpenUserDatabase(item.uid)}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Database className="w-3.5 h-3.5" />
+                      <Database className="w-3.5 h-3.5 text-[#1877F2]" />
                       <span>Data</span>
                     </button>
 
@@ -458,7 +458,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleDeleteUser(item.uid)}
-                            className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 inline-flex items-center gap-1 whitespace-nowrap"
+                            className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-white bg-[#E41E3F] rounded-lg hover:bg-[#C81835] inline-flex items-center gap-1 whitespace-nowrap"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Delete</span>
@@ -468,7 +468,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                             disabled={isBusy}
                             onClick={() => setConfirmDeleteUid(null)}
                             aria-label="Cancel delete"
-                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-[#65676B] hover:bg-[#F0F2F5]"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -479,7 +479,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                           disabled={isBusy}
                           onClick={() => setConfirmDeleteUid(item.uid)}
                           aria-label={`Delete ${item.username}`}
-                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

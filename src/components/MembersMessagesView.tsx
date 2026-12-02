@@ -155,8 +155,8 @@ function VoiceMessagePlayer({
         aria-label={playing ? 'Pause voice message' : 'Play voice message'}
         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
           isMine
-            ? 'bg-white/20 text-white hover:bg-white/30'
-            : 'bg-slate-900 text-white hover:bg-slate-800'
+            ? 'bg-white/25 text-white hover:bg-white/35'
+            : 'bg-[#1877F2] text-white hover:bg-[#166FE5]'
         }`}
       >
         {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
@@ -165,11 +165,11 @@ function VoiceMessagePlayer({
       <div className="flex-1 space-y-1">
         <div
           className={`h-1.5 rounded-full overflow-hidden ${
-            isMine ? 'bg-white/25' : 'bg-slate-200'
+            isMine ? 'bg-white/30' : 'bg-[#D8DADF]'
           }`}
         >
           <div
-            className={`h-full transition-all ${isMine ? 'bg-white' : 'bg-indigo-600'}`}
+            className={`h-full transition-all ${isMine ? 'bg-white' : 'bg-[#1877F2]'}`}
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -627,22 +627,22 @@ export function MembersMessagesView({
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[560px]">
+    <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[560px]">
       {/* Left Pane: Search Active Members & Recent Chats */}
       <div
-        className={`lg:col-span-5 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col ${
+        className={`lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[#E4E6EB] flex flex-col ${
           selectedPeerUid ? 'hidden lg:flex' : 'flex'
         }`}
       >
-        <div className="p-4 border-b border-slate-200 space-y-3">
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+        <div className="p-4 border-b border-[#E4E6EB] space-y-3">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F0F2F5] rounded-xl">
             <button
               type="button"
               onClick={() => setLeftTab('people')}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                 leftTab === 'people'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#1877F2] shadow-sm'
+                  : 'text-[#65676B] hover:text-[#050505]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -651,10 +651,10 @@ export function MembersMessagesView({
             <button
               type="button"
               onClick={() => setLeftTab('chats')}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                 leftTab === 'chats'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-[#1877F2] shadow-sm'
+                  : 'text-[#65676B] hover:text-[#050505]'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -664,31 +664,31 @@ export function MembersMessagesView({
 
           {leftTab === 'people' && (
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#65676B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by @username, name, or ID"
                 aria-label="Search active members"
-                className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-[#F0F2F5] border border-transparent rounded-full text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:bg-white focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
               />
             </div>
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+        <div className="flex-1 overflow-y-auto divide-y divide-[#E4E6EB]/60">
           {leftTab === 'people' ? (
             directoryLoading ? (
               <div className="p-4 space-y-3">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-16 rounded-xl bg-slate-100 animate-pulse" />
+                  <div key={i} className="h-16 rounded-xl bg-[#F0F2F5] animate-pulse" />
                 ))}
               </div>
             ) : searchableMembers.length === 0 ? (
               <div className="px-6 py-12 text-center">
-                <p className="text-sm font-medium text-slate-900">No active members found</p>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-sm font-semibold text-[#050505]">No active members found</p>
+                <p className="text-xs text-[#65676B] mt-1">
                   Try another username or name, or wait for more members to be approved.
                 </p>
               </div>
@@ -698,8 +698,8 @@ export function MembersMessagesView({
                 return (
                   <div
                     key={member.uid}
-                    className={`px-4 py-3.5 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
-                      isSelected ? 'bg-slate-100/80' : ''
+                    className={`px-4 py-3.5 flex items-start gap-3 transition-colors ${
+                      isSelected ? 'bg-[#E7F3FF]' : 'hover:bg-[#F0F2F5]/70'
                     }`}
                   >
                     <button
@@ -712,17 +712,17 @@ export function MembersMessagesView({
                           src={member.photoURL}
                           alt={member.fullName}
                           referrerPolicy="no-referrer"
-                          className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                          className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
                           {member.fullName.charAt(0).toUpperCase()}
                         </div>
                       )}
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-semibold text-slate-900 truncate">
+                          <span className="text-sm font-semibold text-[#050505] truncate">
                             {member.fullName}
                           </span>
                           <MemberBadges
@@ -730,11 +730,11 @@ export function MembersMessagesView({
                             emailVerified={member.emailVerified}
                           />
                         </div>
-                        <p className="text-xs font-mono text-slate-500 truncate">
+                        <p className="text-xs font-mono text-[#65676B] truncate">
                           @{member.username}
                         </p>
                         {member.bio && (
-                          <p className="text-xs text-slate-600 mt-1 line-clamp-1">{member.bio}</p>
+                          <p className="text-xs text-[#65676B] mt-1 line-clamp-1">{member.bio}</p>
                         )}
                       </div>
                     </button>
@@ -752,7 +752,7 @@ export function MembersMessagesView({
                         }
                         aria-label={`Audio call ${member.fullName}`}
                         title="Audio call"
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#1877F2] hover:bg-[#E7F3FF] transition-colors"
                       >
                         <Phone className="w-4 h-4" />
                       </button>
@@ -761,7 +761,7 @@ export function MembersMessagesView({
                         onClick={() => onViewProfile(member.uid)}
                         aria-label={`View ${member.fullName}'s profile`}
                         title="View profile"
-                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#050505] hover:bg-[#E4E6EB] transition-colors"
                       >
                         <User className="w-4 h-4" />
                       </button>
@@ -772,8 +772,8 @@ export function MembersMessagesView({
             )
           ) : conversations.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-sm font-medium text-slate-900">No conversations yet</p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-sm font-semibold text-[#050505]">No conversations yet</p>
+              <p className="text-xs text-[#65676B] mt-1">
                 Search for an active member to start messaging.
               </p>
             </div>
@@ -796,8 +796,8 @@ export function MembersMessagesView({
                   key={conv.id}
                   type="button"
                   onClick={() => setSelectedPeerUid(peerId)}
-                  className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
-                    isSelected ? 'bg-slate-100/80' : ''
+                  className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors ${
+                    isSelected ? 'bg-[#E7F3FF]' : 'hover:bg-[#F0F2F5]/70'
                   }`}
                 >
                   {peer?.photoURL ? (
@@ -805,10 +805,10 @@ export function MembersMessagesView({
                       src={peer.photoURL}
                       alt={peer.fullName}
                       referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
                       {(peer?.fullName || 'M').charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -818,7 +818,7 @@ export function MembersMessagesView({
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           className={`text-sm truncate ${
-                            isUnread ? 'font-bold text-slate-950' : 'font-semibold text-slate-900'
+                            isUnread ? 'font-bold text-[#050505]' : 'font-semibold text-[#050505]'
                           }`}
                         >
                           {peer?.fullName || `@${peerId.slice(0, 8)}`}
@@ -830,13 +830,17 @@ export function MembersMessagesView({
                           />
                         )}
                       </div>
-                      <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0">
+                      <span
+                        className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                          isUnread ? 'text-[#1877F2] font-semibold' : 'text-[#65676B]'
+                        }`}
+                      >
                         {formatMessageTime(conv.updatedAt)}
                       </span>
                     </div>
                     <p
                       className={`text-xs mt-1 truncate ${
-                        isUnread ? 'font-semibold text-slate-900' : 'text-slate-600'
+                        isUnread ? 'font-semibold text-[#050505]' : 'text-[#65676B]'
                       }`}
                     >
                       {conv.lastSenderId === user?.uid ? 'You: ' : ''}
@@ -858,13 +862,13 @@ export function MembersMessagesView({
       >
         {!selectedPeer ? (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center mb-3">
+            <div className="w-12 h-12 rounded-full bg-[#E7F3FF] text-[#1877F2] flex items-center justify-center mb-3">
               <MessageSquare className="w-5 h-5" />
             </div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-[#050505]">
               Select a member to message
             </h2>
-            <p className="text-sm text-slate-500 max-w-xs mt-1 leading-relaxed">
+            <p className="text-sm text-[#65676B] max-w-xs mt-1 leading-relaxed">
               Search active MirBook profiles by username or name to send text or voice messages in
               real time.
             </p>
@@ -872,13 +876,13 @@ export function MembersMessagesView({
         ) : (
           <>
             {/* Thread Header */}
-            <div className="p-4 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div className="p-4 border-b border-[#E4E6EB] flex items-start justify-between gap-3 bg-white">
               <div className="flex items-start gap-3 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setSelectedPeerUid(null)}
                   aria-label="Back to member list"
-                  className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 shrink-0"
+                  className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-full text-[#1877F2] hover:bg-[#F0F2F5] shrink-0"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
@@ -894,10 +898,10 @@ export function MembersMessagesView({
                       src={selectedPeer.photoURL}
                       alt={selectedPeer.fullName}
                       referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB]"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold">
+                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold">
                       {selectedPeer.fullName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -908,7 +912,7 @@ export function MembersMessagesView({
                     <button
                       type="button"
                       onClick={() => onViewProfile(selectedPeer.uid)}
-                      className="text-sm font-semibold text-slate-900 hover:underline truncate"
+                      className="text-sm font-semibold text-[#050505] hover:underline truncate"
                     >
                       {selectedPeer.fullName}
                     </button>
@@ -919,7 +923,7 @@ export function MembersMessagesView({
                       showLabels
                     />
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
+                  <div className="flex items-center gap-2 text-xs text-[#65676B] mt-0.5 flex-wrap">
                     <span className="font-mono">@{selectedPeer.username}</span>
                     {selectedPeer.location && (
                       <>
@@ -941,7 +945,7 @@ export function MembersMessagesView({
                           }
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-600 hover:underline truncate max-w-[180px]"
+                          className="inline-flex items-center gap-1 text-[#1877F2] hover:underline truncate max-w-[180px]"
                         >
                           <Globe className="w-3 h-3 shrink-0" />
                           <span className="truncate">{selectedPeer.website}</span>
@@ -965,7 +969,7 @@ export function MembersMessagesView({
                   }
                   aria-label={`Audio call ${selectedPeer.fullName}`}
                   title="Audio call"
-                  className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#1877F2] bg-[#E7F3FF] rounded-lg hover:bg-[#D8EAFF] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Phone className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Call</span>
@@ -973,7 +977,7 @@ export function MembersMessagesView({
                 <button
                   type="button"
                   onClick={() => onViewProfile(selectedPeer.uid)}
-                  className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
                 >
                   View Profile
                 </button>
@@ -981,13 +985,13 @@ export function MembersMessagesView({
             </div>
 
             {/* Messages Feed */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50 max-h-[380px] lg:max-h-[420px]">
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-white max-h-[380px] lg:max-h-[420px]">
               {messagesLoading ? (
-                <div className="text-xs text-slate-500 text-center py-8">
+                <div className="text-xs text-[#65676B] text-center py-8">
                   Loading messages...
                 </div>
               ) : messages.length === 0 ? (
-                <div className="text-xs text-slate-500 text-center py-10">
+                <div className="text-xs text-[#65676B] text-center py-10">
                   No messages yet. Say hello or send a voice message to {selectedPeer.fullName}.
                 </div>
               ) : (
@@ -1001,8 +1005,8 @@ export function MembersMessagesView({
                         <div
                           className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
                             isMine
-                              ? 'bg-slate-900 text-white'
-                              : 'bg-white border border-slate-200 text-slate-900'
+                              ? 'bg-[#1877F2] text-white'
+                              : 'bg-[#F0F2F5] text-[#050505]'
                           }`}
                         >
                           {msg.messageType === 'voice' && msg.audioData ? (
@@ -1018,7 +1022,7 @@ export function MembersMessagesView({
                           )}
                           <p
                             className={`text-[10px] font-mono tabular-nums mt-1 ${
-                              isMine ? 'text-slate-300' : 'text-slate-400'
+                              isMine ? 'text-white/80' : 'text-[#65676B]'
                             }`}
                           >
                             {formatMessageTime(msg.createdAt)}
@@ -1031,16 +1035,16 @@ export function MembersMessagesView({
                           className="flex items-center justify-end gap-1.5 pr-1"
                           title={`Seen by ${selectedPeer.fullName}`}
                         >
-                          <span className="text-[10px] text-slate-400">Seen</span>
+                          <span className="text-[10px] text-[#65676B]">Seen</span>
                           {selectedPeer.photoURL ? (
                             <img
                               src={selectedPeer.photoURL}
                               alt={`Seen by ${selectedPeer.fullName}`}
                               referrerPolicy="no-referrer"
-                              className="w-4 h-4 rounded-full object-cover border border-slate-200"
+                              className="w-4 h-4 rounded-full object-cover border border-[#E4E6EB]"
                             />
                           ) : (
-                            <div className="w-4 h-4 rounded-full bg-slate-700 text-white text-[9px] font-semibold flex items-center justify-center">
+                            <div className="w-4 h-4 rounded-full bg-[#1877F2] text-white text-[9px] font-bold flex items-center justify-center">
                               {selectedPeer.fullName.charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -1054,15 +1058,15 @@ export function MembersMessagesView({
             </div>
 
             {voiceError && (
-              <p role="alert" className="px-4 py-2 text-xs text-red-600 bg-red-50 border-t border-red-100">
+              <p role="alert" className="px-4 py-2 text-xs text-[#E41E3F] bg-red-50 border-t border-red-100">
                 {voiceError}
               </p>
             )}
 
             {/* Message Input / Voice Recorder Bar */}
             {recording ? (
-              <div className="p-3 sm:p-4 border-t border-slate-200 bg-rose-50/70 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-sm font-medium text-rose-700">
+              <div className="p-3 sm:p-4 border-t border-[#E4E6EB] bg-[#E7F3FF] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#1877F2]">
                   <Mic className="w-4 h-4" />
                   <span>Recording voice</span>
                   <span className="font-mono tabular-nums text-xs">
@@ -1075,7 +1079,7 @@ export function MembersMessagesView({
                     type="button"
                     onClick={cancelVoiceRecording}
                     aria-label="Cancel voice recording"
-                    className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 inline-flex items-center gap-1"
+                    className="min-h-[40px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] inline-flex items-center gap-1"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Cancel</span>
@@ -1083,7 +1087,7 @@ export function MembersMessagesView({
                   <button
                     type="button"
                     onClick={stopAndSendVoice}
-                    className="min-h-[40px] px-4 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 inline-flex items-center gap-1.5"
+                    className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] inline-flex items-center gap-1.5"
                   >
                     <Square className="w-3 h-3 fill-current" />
                     <span>Send Voice</span>
@@ -1093,7 +1097,7 @@ export function MembersMessagesView({
             ) : (
               <form
                 onSubmit={(e) => void handleSendMessage(e)}
-                className="p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2"
+                className="p-3 sm:p-4 border-t border-[#E4E6EB] bg-white flex items-center gap-2"
               >
                 <button
                   type="button"
@@ -1101,7 +1105,7 @@ export function MembersMessagesView({
                   onClick={() => void startVoiceRecording()}
                   aria-label="Record voice message"
                   title="Record voice message"
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 transition-colors shrink-0"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full text-[#1877F2] bg-[#F0F2F5] hover:bg-[#E4E6EB] disabled:opacity-50 transition-colors shrink-0"
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -1112,13 +1116,13 @@ export function MembersMessagesView({
                   onChange={(e) => setMessageInput(e.target.value)}
                   placeholder={`Message @${selectedPeer.username}...`}
                   aria-label="Message text"
-                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                  className="flex-1 min-h-[44px] px-4 py-2 text-sm bg-[#F0F2F5] border border-transparent rounded-full text-[#050505] placeholder:text-[#65676B] focus:outline-none focus:bg-white focus:border-[#1877F2] focus:ring-2 focus:ring-[#1877F2]/20"
                 />
                 <button
                   type="submit"
                   disabled={sending || !messageInput.trim()}
                   aria-label="Send message"
-                  className="min-h-[44px] min-w-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="min-h-[44px] min-w-[44px] px-4 py-2 text-sm font-semibold text-white bg-[#1877F2] rounded-full hover:bg-[#166FE5] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline">Send</span>
