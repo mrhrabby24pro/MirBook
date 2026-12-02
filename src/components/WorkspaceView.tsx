@@ -1,5 +1,6 @@
 import { ArrowRight, Database, UserCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppSection = 'workspace' | 'database' | 'account';
 
@@ -30,7 +31,7 @@ export function WorkspaceView({ onNavigate }: WorkspaceViewProps) {
             records right away.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
             <button
               type="button"
               onClick={() => onNavigate('database')}
@@ -48,6 +49,7 @@ export function WorkspaceView({ onNavigate }: WorkspaceViewProps) {
               <UserCheck className="w-4 h-4" />
               <span>Account & Deployment</span>
             </button>
+            <PWAInstallButton variant="compact" />
           </div>
         </div>
       </div>

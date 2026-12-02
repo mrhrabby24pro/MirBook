@@ -1,11 +1,14 @@
 import { AlertCircle, ArrowRight, Database, ShieldCheck, Smartphone } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { OnlineGuardBanner } from './OnlineGuardBanner';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export function AuthView() {
   const { signInWithGoogle, signingIn, authError, clearAuthError } = useAuth();
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
+      <OnlineGuardBanner />
       <header className="h-14 border-b border-slate-200 bg-white px-4 sm:px-8 flex items-center justify-between gap-8">
         <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
           Baseplate
@@ -59,15 +62,18 @@ export function AuthView() {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => void signInWithGoogle()}
-                disabled={signingIn}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3 text-sm font-semibold text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
-              >
-                <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  disabled={signingIn}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3 text-sm font-semibold text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
+                >
+                  <span>{signingIn ? 'Signing in...' : 'Continue with Google'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <PWAInstallButton variant="compact" />
+              </div>
             </div>
           </section>
 

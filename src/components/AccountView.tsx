@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SCHEMA_LIMITS } from '../lib/firebase';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export function AccountView() {
   const { user, profile, updateDisplayName, signOut } = useAuth();
@@ -129,6 +130,8 @@ export function AccountView() {
           </div>
         </dl>
       </section>
+
+      <PWAInstallButton variant="card" />
 
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
         <h3 className="text-sm font-semibold text-slate-900 mb-2">

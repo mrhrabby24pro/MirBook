@@ -5,6 +5,8 @@ import { AuthView } from './components/AuthView';
 import { DatabaseView } from './components/DatabaseView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { type AppSection, WorkspaceView } from './components/WorkspaceView';
+import { OnlineGuardBanner } from './components/OnlineGuardBanner';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutGrid }[] = [
@@ -40,6 +42,7 @@ function AppShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+      <OnlineGuardBanner />
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
         <div className="h-14 px-5 border-b border-slate-200 flex items-center">
@@ -70,8 +73,11 @@ function AppShell() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200">
-          <div className="px-3 py-2 mb-1">
+        <div className="p-3 border-t border-slate-200 space-y-2">
+          <div className="px-1">
+            <PWAInstallButton variant="compact" />
+          </div>
+          <div className="px-3 py-2">
             <p className="text-xs font-semibold text-slate-900 truncate">
               {profile?.displayName || user.displayName || 'User'}
             </p>
