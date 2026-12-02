@@ -209,8 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             : sanitizeUsername(user.email.split('@')[0] || 'user');
           const resolvedFullName = sanitizeFullName(user.displayName, user.email);
           const resolvedRole: UserRole = isAdminAccount ? 'super_admin' : 'user';
-          const resolvedStatus: UserStatus =
-            isAdminAccount || (isGoogle && user.emailVerified) ? 'active' : 'pending';
+          const resolvedStatus: UserStatus = isAdminAccount ? 'active' : 'pending';
 
           const userPayload: Record<string, unknown> = {
             uid: user.uid,

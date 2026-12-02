@@ -21,7 +21,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Installed as App</h3>
               <p className="text-sm text-slate-600 mt-1">
-                Baseplate is running in standalone app mode with live online Firebase sync.
+                MirBook is running in standalone app mode with live online Firebase sync.
               </p>
             </div>
           </div>
@@ -63,7 +63,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Install on Phone or Desktop</h3>
               <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                Install Baseplate to your Android home screen or desktop app launcher. Runs in
+                Install MirBook to your Android home screen or desktop app launcher. Runs in
                 standalone full-screen mode with live online sync.
               </p>
             </div>
@@ -95,7 +95,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
                   ? 'Install on iPhone / iPad'
                   : isAndroid
                     ? 'Install on Android'
-                    : 'Install Baseplate'}
+                    : 'Install MirBook'}
               </h3>
               <button
                 type="button"
@@ -119,7 +119,7 @@ export function PWAInstallButton({ variant = 'compact' }: PWAInstallButtonProps)
                 </li>
                 <li>
                   Tap <strong className="font-semibold text-slate-900">Add</strong> to launch
-                  Baseplate like a native app.
+                  MirBook like a native app.
                 </li>
               </ol>
             ) : isAndroid ? (

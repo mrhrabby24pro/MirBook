@@ -231,17 +231,7 @@ service cloud.firestore {
           || (
             incoming().email != 'mrhrabby24pro@gmail.com'
             && incoming().role == 'user'
-            && (
-              (
-                incoming().authProvider == 'google'
-                && request.auth.token.email_verified == true
-                && incoming().status == 'active'
-              )
-              || (
-                incoming().authProvider == 'password'
-                && incoming().status == 'pending'
-              )
-            )
+            && incoming().status == 'pending'
           )
         );
 
@@ -268,8 +258,8 @@ service cloud.firestore {
               'website',
               'emailVerified'
             ])
-            && (!('approvedAt' in incoming()) || incoming().approvedAt == request.time)
-            && (!('approvedBy' in incoming()) || incoming().approvedBy == request.auth.token.email)
+            && (!('approvedAt' in incoming().diff(existing()).affectedKeys()) || incoming().approvedAt == request.time)
+            && (!('approvedBy' in incoming().diff(existing()).affectedKeys()) || incoming().approvedBy == request.auth.token.email)
           )
           || (
             isOwner(userId)

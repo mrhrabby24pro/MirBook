@@ -44,6 +44,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
   const [search, setSearch] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<{ type: 'success' | 'neutral'; text: string } | null>(null);
   const [, setBoundaryError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -161,6 +162,16 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
         batch.update(doc(db, 'users', target.uid), userPayload);
         batch.set(doc(db, 'directory', target.uid), dirPayload);
         await batch.commit();
+        const label =
+          nextStatus === 'active'
+            ? 'approved'
+            : nextStatus === 'rejected'
+              ? 'rejected'
+              : 'suspended';
+        setActionNotice({
+          type: nextStatus === 'active' ? 'success' : 'neutral',
+          text: `@${target.username} ${label} and saved to Firebase.`,
+        });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, docPath);
       }
@@ -260,6 +271,27 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
           ))}
         </div>
       </div>
+
+      {actionNotice && (
+        <div
+          role="status"
+          className={`rounded-xl px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3 border ${
+            actionNotice.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-slate-100 border-slate-200 text-slate-800'
+          }`}
+        >
+          <span>{actionNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setActionNotice(null)}
+            aria-label="Dismiss notice"
+            className="text-current opacity-70 hover:opacity-100 p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">

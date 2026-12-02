@@ -1,6 +1,6 @@
-# Baseplate
+# MirBook
 
-A responsive desktop and mobile starter web application connected to Firebase Authentication and Cloud Firestore, ready to push to GitHub and deploy on Vercel.
+A responsive desktop and mobile web application connected to Firebase Authentication and Cloud Firestore, ready to push to GitHub and deploy on Vercel.
 
 ## Features
 - **Responsive Shell**: Desktop sidebar navigation and mobile thumb-zone bottom tab bar.
