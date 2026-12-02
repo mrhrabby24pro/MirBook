@@ -9,11 +9,16 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
+export const SUPER_ADMIN_EMAIL = 'mrhrabby24pro@gmail.com';
+
 export const SCHEMA_LIMITS = {
   ID_PATTERN: /^[a-zA-Z0-9_-]+$/,
   ID_MAX_LENGTH: 128,
-  DISPLAY_NAME_MIN: 1,
-  DISPLAY_NAME_MAX: 120,
+  USERNAME_MIN: 3,
+  USERNAME_MAX: 32,
+  USERNAME_PATTERN: /^[a-zA-Z0-9_.-]+$/,
+  FULL_NAME_MIN: 1,
+  FULL_NAME_MAX: 120,
   EMAIL_MIN: 3,
   EMAIL_MAX: 320,
   PHOTO_URL_MAX: 1024,

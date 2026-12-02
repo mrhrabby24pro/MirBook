@@ -1,23 +1,22 @@
-# Security Specification & Payload-First TDD
+# Security Specification & Payload-First TDD (MirBook)
 
 ## 1. Data Invariants
-1. **User Isolation & PII Protection**: `/users/{userId}` documents contain PII (`email`) and are strictly restricted to the verified owner (`request.auth.uid == userId`). Collection-level listing on `/users` is permanently denied (`allow list: if false`) to prevent account enumeration.
-2. **Master Gate Parent Coupling**: Every single-document operation (`get`, `create`, `update`, `delete`) on `/users/{userId}/records/{recordId}` verifies that the parent `/users/{userId}` document exists and belongs to `request.auth.uid`.
-3. **Immutable Ownership & Temporal Integrity**: `uid`, `ownerId`, and `createdAt` cannot be modified after creation. All `createdAt` and `updatedAt` fields must equal `request.time`.
-4. **Verified Identity Requirement**: All writes require `request.auth != null && request.auth.token.email_verified == true`.
-5. **Terminal State Locking**: Once a `WorkspaceRecord` transitions to `status: "archived"`, all subsequent updates are rejected.
-6. **Strict Schema & Size Boundaries**: Every write validates exact required/allowed key sets (`hasAll` + `hasOnly`) and explicit string length bounds (`title` 1–120 chars, `notes` <= 2000 chars, IDs `^[a-zA-Z0-9_-]+$` <= 128 chars).
+1. **Verified Super Admin Isolation**: `isAdmin()` strictly requires `request.auth.token.email == 'mrhrabby24pro@gmail.com' && request.auth.token.email_verified == true`.
+2. **No Self-Approval or Role Escalation**: Email/password signups can ONLY create `/users/{userId}` with `role: "user"` and `status: "pending"`. Users cannot modify their own `role`, `status`, `approvedAt`, or `approvedBy`.
+3. **Master Gate Record Protection**: Normal users can only read or write `/users/{userId}/records/{recordId}` if `/users/{userId}` exists and has `status == "active"`.
+4. **PII Isolation**: Only the owner (`isOwner(userId)`) or verified Super Admin (`isAdmin()`) can read a `/users/{userId}` document; collection listing (`allow list`) on `/users` is strictly restricted to `isAdmin()`.
+5. **Immutable Ownership & Temporal Integrity**: `uid`, `ownerId`, `authProvider`, and `createdAt` are immutable; all timestamps must equal `request.time`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Expected: PERMISSION_DENIED)
-1. **Unauthenticated Profile Create**: `create /users/userA` with `auth: null`.
-2. **Identity Spoofing on Profile Create**: `create /users/userB` as `userA` (`uid: "userB"` or `uid: "userA"` mismatched to path).
-3. **Shadow Field Injection on Profile**: `create /users/userA` including `"role": "admin"` or `"isAdmin": true`.
-4. **Unverified Email Spoof**: `create /users/userA` with `email_verified: false`.
-5. **Client-Forged Timestamp**: `create /users/userA` with `createdAt: "2020-01-01T00:00:00Z"` instead of server `request.time`.
-6. **Cross-User Profile Enumeration (`list`)**: `list /users` as authenticated `userA`.
-7. **Orphaned Record Write**: `create /users/userA/records/rec1` when `/users/userA` does not exist.
-8. **Cross-User Record Read/Write**: `get` or `create` `/users/userB/records/rec1` as `userA`.
-9. **Path Variable Poisoning**: `create /users/userA/records/bad$id..` or 200-char ID.
-10. **Payload Size Exhaustion**: `create /users/userA/records/rec1` with 5,000-char `notes` or 300-char `title`.
-11. **Owner Mutation on Update**: `update /users/userA/records/rec1` attempting to alter `ownerId` or `createdAt`.
-12. **Terminal State Bypass**: `update /users/userA/records/rec1` when `existing.status == "archived"`.
+1. **Unauthenticated Profile Create**: `create /users/u1` with `auth: null`.
+2. **Self-Assigned Super Admin Role**: `create /users/u1` with `role: "super_admin"` by non-admin.
+3. **Self-Approval on Password Signup**: `create /users/u1` with `authProvider: "password"` and `status: "active"`.
+4. **Email Spoofing Admin Bypass**: `list /users` with `email: "mrhrabby24pro@gmail.com"` and `email_verified: false`.
+5. **User Escalating Pending Status**: `update /users/u1` by `u1` attempting to set `status: "active"`.
+6. **Non-Admin User Enumeration**: `list /users` as regular user `u1`.
+7. **Pending User Writing Records**: `create /users/u1/records/r1` while `/users/u1` has `status: "pending"`.
+8. **Shadow Field Injection**: `create /users/u1` including `"extraAdminFlag": true`.
+9. **Client-Forged Timestamp**: `create /users/u1` with client Date instead of `request.time`.
+10. **Path Variable Poisoning**: `create /users/u1/records/bad$id` or 200-char ID.
+11. **Cross-User Record Access**: `get /users/u2/records/r1` as regular user `u1`.
+12. **Terminal State Bypass by User**: `update /users/u1/records/r1` when `existing.status == "archived"` by `u1`.

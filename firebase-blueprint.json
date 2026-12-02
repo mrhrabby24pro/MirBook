@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private user account profile isolated per authenticated user.",
+      "description": "User account profile with role and Super Admin approval status.",
       "type": "object",
       "properties": {
         "uid": {
@@ -12,23 +12,55 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "username": {
+          "type": "string",
+          "description": "Chosen handle or username.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "User full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "Verified user email address.",
+          "description": "User email address.",
           "minLength": 3,
           "maxLength": 320
         },
-        "displayName": {
+        "role": {
           "type": "string",
-          "description": "User display name.",
-          "minLength": 1,
-          "maxLength": 120
+          "enum": ["user", "super_admin"],
+          "description": "Access role assigned at creation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "active", "rejected", "suspended"],
+          "description": "Approval status managed by Super Admin."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["password", "google"],
+          "description": "Authentication method used to create the account."
         },
         "photoURL": {
           "type": "string",
           "description": "Optional avatar URL.",
           "maxLength": 1024
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when approved by Super Admin."
+        },
+        "approvedBy": {
+          "type": "string",
+          "description": "Email of the approving Super Admin.",
+          "maxLength": 320
         },
         "createdAt": {
           "type": "string",
@@ -38,14 +70,24 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp of the latest profile sync."
+          "description": "Server timestamp of the latest profile update."
         }
       },
-      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "username",
+        "fullName",
+        "email",
+        "role",
+        "status",
+        "authProvider",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "WorkspaceRecord": {
       "title": "WorkspaceRecord",
-      "description": "User-owned starter Firestore document for future application modules.",
+      "description": "User-scoped Firestore document managed by active users and Super Admin.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -63,13 +105,13 @@
         },
         "notes": {
           "type": "string",
-          "description": "Optional structured notes or payload.",
+          "description": "Optional structured notes.",
           "maxLength": 2000
         },
         "status": {
           "type": "string",
           "enum": ["active", "archived"],
-          "description": "Lifecycle state; archived records are locked from edits."
+          "description": "Lifecycle state; archived records are locked for non-admins."
         },
         "createdAt": {
           "type": "string",
@@ -90,13 +132,13 @@
       "schema": {
         "$ref": "#/entities/UserProfile"
       },
-      "description": "Private user profile documents keyed by Firebase Auth UID."
+      "description": "User accounts with Super Admin approval status and profile metadata."
     },
     "/users/{userId}/records/{recordId}": {
       "schema": {
         "$ref": "#/entities/WorkspaceRecord"
       },
-      "description": "User-scoped starter collection for extensible Firestore database management."
+      "description": "User-scoped collection accessible to approved active owners and Super Admin."
     }
   }
 }

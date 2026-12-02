@@ -21,7 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, type UserProfile } from '../contexts/AuthContext';
 import {
   db,
   handleFirestoreError,
@@ -44,6 +44,8 @@ interface WorkspaceRecord {
 
 interface DatabaseViewProps {
   openCreateSignal: number;
+  selectedOwnerId?: string;
+  onSelectOwnerId?: (uid: string) => void;
 }
 
 function formatTimestamp(ts: Timestamp | null): string {
@@ -57,9 +59,14 @@ function formatTimestamp(ts: Timestamp | null): string {
   }).format(date);
 }
 
-export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
-  const { user, profile, authReady, profileReady } = useAuth();
+export function DatabaseView({
+  openCreateSignal,
+  selectedOwnerId,
+  onSelectOwnerId,
+}: DatabaseViewProps) {
+  const { user, profile, authReady, profileReady, isSuperAdmin } = useAuth();
   const [records, setRecords] = useState<WorkspaceRecord[]>([]);
+  const [directoryUsers, setDirectoryUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -74,21 +81,61 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
   const [busyRecordId, setBusyRecordId] = useState<string | null>(null);
   const [, setBoundaryError] = useState<unknown>(null);
 
+  const effectiveOwnerId =
+    isSuperAdmin && selectedOwnerId ? selectedOwnerId : user?.uid ?? '';
+
   useEffect(() => {
     if (openCreateSignal > 0) {
       openCreateModal();
     }
   }, [openCreateSignal]);
 
+  // Allow Super Admin to switch between any user's data collection
   useEffect(() => {
-    if (!authReady || !profileReady || !user || !profile) {
+    if (!authReady || !profileReady || !user || !isSuperAdmin) return;
+
+    const unsubscribe = onSnapshot(
+      collection(db, 'users'),
+      (snapshot) => {
+        const list: UserProfile[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            uid: String(data.uid ?? d.id),
+            username: String(data.username ?? ''),
+            fullName: String(data.fullName ?? 'User'),
+            email: String(data.email ?? ''),
+            role: data.role === 'super_admin' ? 'super_admin' : 'user',
+            status:
+              data.status === 'active' ||
+              data.status === 'rejected' ||
+              data.status === 'suspended'
+                ? data.status
+                : 'pending',
+            authProvider: data.authProvider === 'google' ? 'google' : 'password',
+          };
+        });
+        setDirectoryUsers(list);
+      },
+      (error) => {
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.LIST, 'users');
+        });
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, profileReady, user, isSuperAdmin]);
+
+  useEffect(() => {
+    if (!authReady || !profileReady || !user || !profile || !effectiveOwnerId) {
       return;
     }
 
-    const collectionPath = `users/${user.uid}/records`;
+    setLoading(true);
+    const collectionPath = `users/${effectiveOwnerId}/records`;
     const recordsQuery = query(
-      collection(db, 'users', user.uid, 'records'),
-      where('ownerId', '==', user.uid)
+      collection(db, 'users', effectiveOwnerId, 'records'),
+      where('ownerId', '==', effectiveOwnerId)
     );
 
     const unsubscribe = onSnapshot(
@@ -98,7 +145,7 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
           const data = docSnap.data();
           return {
             id: docSnap.id,
-            ownerId: String(data.ownerId ?? user.uid),
+            ownerId: String(data.ownerId ?? effectiveOwnerId),
             title: String(data.title ?? ''),
             notes: String(data.notes ?? ''),
             status: data.status === 'archived' ? 'archived' : 'active',
@@ -125,7 +172,7 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
     );
 
     return unsubscribe;
-  }, [authReady, profileReady, user, profile]);
+  }, [authReady, profileReady, user, profile, effectiveOwnerId]);
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -151,7 +198,7 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
   }
 
   function openEditModal(record: WorkspaceRecord) {
-    if (record.status === 'archived') return;
+    if (record.status === 'archived' && !isSuperAdmin) return;
     setEditingRecord(record);
     setTitleInput(record.title);
     setNotesInput(record.notes);
@@ -168,7 +215,7 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!user) return;
+    if (!user || !effectiveOwnerId) return;
 
     const trimmedTitle = titleInput.trim();
     const trimmedNotes = notesInput.trim();
@@ -193,9 +240,9 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
 
     try {
       if (editingRecord) {
-        const docPath = `users/${user.uid}/records/${editingRecord.id}`;
+        const docPath = `users/${effectiveOwnerId}/records/${editingRecord.id}`;
         try {
-          await updateDoc(doc(db, 'users', user.uid, 'records', editingRecord.id), {
+          await updateDoc(doc(db, 'users', effectiveOwnerId, 'records', editingRecord.id), {
             title: trimmedTitle,
             notes: trimmedNotes,
             updatedAt: serverTimestamp(),
@@ -204,10 +251,10 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
           handleFirestoreError(error, OperationType.UPDATE, docPath);
         }
       } else {
-        const colPath = `users/${user.uid}/records`;
+        const colPath = `users/${effectiveOwnerId}/records`;
         try {
-          await addDoc(collection(db, 'users', user.uid, 'records'), {
-            ownerId: user.uid,
+          await addDoc(collection(db, 'users', effectiveOwnerId, 'records'), {
+            ownerId: effectiveOwnerId,
             title: trimmedTitle,
             notes: trimmedNotes,
             status: 'active',
@@ -230,12 +277,12 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
   }
 
   async function handleArchive(record: WorkspaceRecord) {
-    if (!user || record.status === 'archived') return;
+    if (!user || !effectiveOwnerId || record.status === 'archived') return;
     setBusyRecordId(record.id);
-    const docPath = `users/${user.uid}/records/${record.id}`;
+    const docPath = `users/${effectiveOwnerId}/records/${record.id}`;
     try {
       try {
-        await updateDoc(doc(db, 'users', user.uid, 'records', record.id), {
+        await updateDoc(doc(db, 'users', effectiveOwnerId, 'records', record.id), {
           status: 'archived',
           updatedAt: serverTimestamp(),
         });
@@ -252,12 +299,12 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
   }
 
   async function handleDelete(recordId: string) {
-    if (!user) return;
+    if (!user || !effectiveOwnerId) return;
     setBusyRecordId(recordId);
-    const docPath = `users/${user.uid}/records/${recordId}`;
+    const docPath = `users/${effectiveOwnerId}/records/${recordId}`;
     try {
       try {
-        await deleteDoc(doc(db, 'users', user.uid, 'records', recordId));
+        await deleteDoc(doc(db, 'users', effectiveOwnerId, 'records', recordId));
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, docPath);
       }
@@ -273,6 +320,29 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
 
   return (
     <div className="space-y-6">
+      {isSuperAdmin && directoryUsers.length > 0 && onSelectOwnerId && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-slate-900">Target Account Scope</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Select whose Firestore collection to view and manage.
+            </p>
+          </div>
+          <select
+            aria-label="Select target user"
+            value={effectiveOwnerId}
+            onChange={(e) => onSelectOwnerId(e.target.value)}
+            className="min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
+          >
+            {directoryUsers.map((u) => (
+              <option key={u.uid} value={u.uid}>
+                {u.fullName} (@{u.username}) — {u.role === 'super_admin' ? 'Super Admin' : u.status}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -323,7 +393,7 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
             <span className="font-mono truncate">
-              users/{user?.uid ?? '...'}/records
+              users/{effectiveOwnerId || '...'}/records
             </span>
           </div>
           <span className="text-xs font-mono tabular-nums text-slate-600 whitespace-nowrap shrink-0">
@@ -352,8 +422,8 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
               No records stored yet
             </h3>
             <p className="text-sm text-slate-600 max-w-md mx-auto mb-6 leading-relaxed">
-              Your private Firestore collection is empty. Create a record to verify real-time
-              database persistence across desktop and mobile.
+              This Firestore collection is currently empty. Create a record to save data in the
+              cloud.
             </p>
             <button
               type="button"
@@ -426,28 +496,29 @@ export function DatabaseView({ openCreateSignal }: DatabaseViewProps) {
                   </div>
 
                   <div className="flex items-center justify-end gap-1.5 shrink-0">
+                    {(!isArchived || isSuperAdmin) && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(record)}
+                        disabled={isBusy}
+                        aria-label={`Edit ${record.title}`}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+
                     {!isArchived && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(record)}
-                          disabled={isBusy}
-                          aria-label={`Edit ${record.title}`}
-                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleArchive(record)}
-                          disabled={isBusy}
-                          aria-label={`Archive ${record.title}`}
-                          title="Archive record (locks future edits)"
-                          className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
-                        >
-                          <Archive className="w-4 h-4" />
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => void handleArchive(record)}
+                        disabled={isBusy}
+                        aria-label={`Archive ${record.title}`}
+                        title="Archive record"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                      >
+                        <Archive className="w-4 h-4" />
+                      </button>
                     )}
 
                     {isConfirmingDelete ? (

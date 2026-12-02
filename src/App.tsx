@@ -1,29 +1,42 @@
-import { useState } from 'react';
-import { Database, LayoutGrid, LogOut, Plus, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Database, LayoutGrid, LogOut, Plus, ShieldCheck, User } from 'lucide-react';
 import { AccountView } from './components/AccountView';
 import { AuthView } from './components/AuthView';
 import { DatabaseView } from './components/DatabaseView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { type AppSection, WorkspaceView } from './components/WorkspaceView';
+import { MirBookLogo } from './components/MirBookLogo';
 import { OnlineGuardBanner } from './components/OnlineGuardBanner';
+import { PendingApprovalView } from './components/PendingApprovalView';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { SuperAdminDashboard } from './components/SuperAdminDashboard';
+import { type AppSection, WorkspaceView } from './components/WorkspaceView';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 
-const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutGrid }[] = [
-  { id: 'workspace', label: 'Workspace', icon: LayoutGrid },
-  { id: 'database', label: 'Database', icon: Database },
-  { id: 'account', label: 'Account', icon: User },
-];
-
 function AppShell() {
-  const { user, profile, authReady, signOut } = useAuth();
+  const { user, profile, authReady, profileReady, isSuperAdmin, signOut } = useAuth();
   const [activeSection, setActiveSection] = useState<AppSection>('workspace');
   const [createSignal, setCreateSignal] = useState(0);
+  const [adminSelectedUid, setAdminSelectedUid] = useState<string | undefined>(undefined);
 
-  if (!authReady) {
+  useEffect(() => {
+    if (isSuperAdmin) {
+      setActiveSection('admin');
+      if (user) {
+        setAdminSelectedUid((prev) => prev ?? user.uid);
+      }
+    } else {
+      setActiveSection('workspace');
+      setAdminSelectedUid(undefined);
+    }
+  }, [isSuperAdmin, user]);
+
+  if (!authReady || (user && !profileReady)) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-sm font-medium text-slate-500">Loading session...</div>
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <MirBookLogo size="sm" />
+          <span>Loading MirBook...</span>
+        </div>
       </div>
     );
   }
@@ -32,27 +45,50 @@ function AppShell() {
     return <AuthView />;
   }
 
+  if (!isSuperAdmin && profile?.status !== 'active') {
+    return <PendingApprovalView />;
+  }
+
+  const navItems: { id: AppSection; label: string; icon: typeof LayoutGrid }[] = isSuperAdmin
+    ? [
+        { id: 'admin', label: 'Super Admin', icon: ShieldCheck },
+        { id: 'database', label: 'Database', icon: Database },
+        { id: 'account', label: 'Account', icon: User },
+      ]
+    : [
+        { id: 'workspace', label: 'Dashboard', icon: LayoutGrid },
+        { id: 'database', label: 'Database', icon: Database },
+        { id: 'account', label: 'Account', icon: User },
+      ];
+
   const sectionTitle =
-    NAV_ITEMS.find((item) => item.id === activeSection)?.label ?? 'Workspace';
+    navItems.find((item) => item.id === activeSection)?.label ?? 'Dashboard';
 
   const handleHeaderAction = () => {
     setActiveSection('database');
     setCreateSignal((prev) => prev + 1);
   };
 
+  const handleOpenUserDatabase = (targetUid: string) => {
+    setAdminSelectedUid(targetUid);
+    setActiveSection('database');
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
       <OnlineGuardBanner />
+
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
-        <div className="h-14 px-5 border-b border-slate-200 flex items-center">
+        <div className="h-14 px-5 border-b border-slate-200 flex items-center gap-2.5">
+          <MirBookLogo size="sm" />
           <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            Baseplate
+            MirBook
           </span>
         </div>
 
         <nav aria-label="Primary" className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
             return (
@@ -79,9 +115,11 @@ function AppShell() {
           </div>
           <div className="px-3 py-2">
             <p className="text-xs font-semibold text-slate-900 truncate">
-              {profile?.displayName || user.displayName || 'User'}
+              {profile?.fullName || user.displayName || 'User'}
             </p>
-            <p className="text-xs text-slate-500 truncate">{user.email}</p>
+            <p className="text-xs text-slate-500 truncate">
+              {isSuperAdmin ? 'Super Admin' : `@${profile?.username || 'member'}`}
+            </p>
           </div>
           <button
             type="button"
@@ -96,15 +134,18 @@ function AppShell() {
 
       {/* Main Column */}
       <div className="flex-1 lg:pl-60 flex flex-col min-h-screen">
-        {/* Sticky Top Header (Desktop + Compact Mobile) */}
+        {/* Sticky Top Header */}
         <header className="sticky top-0 z-30 h-13 lg:h-14 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="lg:hidden text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-              Baseplate
-            </span>
-            <span aria-hidden="true" className="lg:hidden text-slate-300">
-              /
-            </span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="lg:hidden flex items-center gap-2 shrink-0">
+              <MirBookLogo size="sm" />
+              <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap">
+                MirBook
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                /
+              </span>
+            </div>
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
               {sectionTitle}
             </h1>
@@ -122,13 +163,20 @@ function AppShell() {
           </div>
         </header>
 
-        {/* Scrollable Content Canvas */}
+        {/* Content Canvas */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-10">
-          {activeSection === 'workspace' && (
+          {activeSection === 'admin' && isSuperAdmin && (
+            <SuperAdminDashboard onOpenUserDatabase={handleOpenUserDatabase} />
+          )}
+          {activeSection === 'workspace' && !isSuperAdmin && (
             <WorkspaceView onNavigate={setActiveSection} />
           )}
           {activeSection === 'database' && (
-            <DatabaseView openCreateSignal={createSignal} />
+            <DatabaseView
+              openCreateSignal={createSignal}
+              selectedOwnerId={adminSelectedUid}
+              onSelectOwnerId={setAdminSelectedUid}
+            />
           )}
           {activeSection === 'account' && <AccountView />}
         </main>
@@ -140,7 +188,7 @@ function AppShell() {
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
       >
         <div className="grid grid-cols-3 h-16 items-center">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
             return (

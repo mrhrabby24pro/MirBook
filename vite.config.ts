@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Baseplate',
-          short_name: 'Baseplate',
+          name: 'MirBook',
+          short_name: 'MirBook',
           description:
-            'A responsive starter web application with Firebase Authentication and Cloud Firestore database management.',
+            'MirBook online workspace with Firebase Authentication, signup approval, and data management.',
           theme_color: '#0f172a',
           background_color: '#f8fafc',
           display: 'standalone',

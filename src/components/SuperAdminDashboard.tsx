@@ -1,0 +1,434 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  serverTimestamp,
+  Timestamp,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  Ban,
+  Check,
+  Database,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { useAuth, type UserProfile, type UserStatus } from '../contexts/AuthContext';
+import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAIL } from '../lib/firebase';
+
+type UserFilter = 'all' | 'pending' | 'active' | 'restricted';
+
+interface SuperAdminDashboardProps {
+  onOpenUserDatabase: (uid: string) => void;
+}
+
+function formatDate(ts: Timestamp | null | undefined): string {
+  if (!ts) return '—';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(ts.toDate());
+}
+
+export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardProps) {
+  const { user, isSuperAdmin } = useAuth();
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<UserFilter>('all');
+  const [search, setSearch] = useState('');
+  const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
+  const [, setBoundaryError] = useState<unknown>(null);
+
+  useEffect(() => {
+    if (!user || !isSuperAdmin) return;
+
+    const unsubscribe = onSnapshot(
+      collection(db, 'users'),
+      (snapshot) => {
+        const list: UserProfile[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          return {
+            uid: String(data.uid ?? docSnap.id),
+            username: String(data.username ?? ''),
+            fullName: String(data.fullName ?? 'User'),
+            email: String(data.email ?? ''),
+            role: data.role === 'super_admin' ? 'super_admin' : 'user',
+            status:
+              data.status === 'active' ||
+              data.status === 'rejected' ||
+              data.status === 'suspended'
+                ? data.status
+                : 'pending',
+            authProvider: data.authProvider === 'google' ? 'google' : 'password',
+            photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            approvedAt: data.approvedAt instanceof Timestamp ? data.approvedAt : null,
+            approvedBy: typeof data.approvedBy === 'string' ? data.approvedBy : undefined,
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+            updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt : null,
+          };
+        });
+
+        list.sort((a, b) => {
+          if (a.status === 'pending' && b.status !== 'pending') return -1;
+          if (a.status !== 'pending' && b.status === 'pending') return 1;
+          const aTime = a.createdAt?.toMillis() ?? 0;
+          const bTime = b.createdAt?.toMillis() ?? 0;
+          return bTime - aTime;
+        });
+
+        setUsers(list);
+        setLoading(false);
+      },
+      (error) => {
+        setLoading(false);
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.LIST, 'users');
+        });
+      }
+    );
+
+    return unsubscribe;
+  }, [user, isSuperAdmin]);
+
+  const counts = useMemo(() => {
+    const pending = users.filter((u) => u.status === 'pending').length;
+    const active = users.filter((u) => u.status === 'active').length;
+    const restricted = users.filter(
+      (u) => u.status === 'rejected' || u.status === 'suspended'
+    ).length;
+    return { total: users.length, pending, active, restricted };
+  }, [users]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((item) => {
+      if (filter === 'pending' && item.status !== 'pending') return false;
+      if (filter === 'active' && item.status !== 'active') return false;
+      if (
+        filter === 'restricted' &&
+        item.status !== 'rejected' &&
+        item.status !== 'suspended'
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.fullName.toLowerCase().includes(q) ||
+        item.username.toLowerCase().includes(q) ||
+        item.email.toLowerCase().includes(q)
+      );
+    });
+  }, [users, filter, search]);
+
+  async function updateUserStatus(target: UserProfile, nextStatus: UserStatus) {
+    if (!user || !isSuperAdmin) return;
+    setBusyUid(target.uid);
+    const docPath = `users/${target.uid}`;
+    try {
+      const payload: Record<string, unknown> = {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      };
+      if (nextStatus === 'active') {
+        payload.approvedAt = serverTimestamp();
+        payload.approvedBy = SUPER_ADMIN_EMAIL;
+      }
+      try {
+        await updateDoc(doc(db, 'users', target.uid), payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, docPath);
+      }
+    } catch (err) {
+      setBoundaryError(() => {
+        throw err;
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  async function handleDeleteUser(targetUid: string) {
+    if (!user || !isSuperAdmin || targetUid === user.uid) return;
+    setBusyUid(targetUid);
+    const docPath = `users/${targetUid}`;
+    try {
+      try {
+        await deleteDoc(doc(db, 'users', targetUid));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, docPath);
+      }
+      setConfirmDeleteUid(null);
+    } catch (err) {
+      setBoundaryError(() => {
+        throw err;
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Super Admin Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs font-medium text-slate-500">Pending Approvals</p>
+          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+            {counts.pending}
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs font-medium text-slate-500">Active Members</p>
+          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+            {counts.active}
+          </p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-5">
+          <p className="text-xs font-medium text-slate-500">Total Registered Profiles</p>
+          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
+            {counts.total}
+          </p>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by username, name, or email"
+            aria-label="Search users"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+          />
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filter users"
+          className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto"
+        >
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'pending', label: `Pending (${counts.pending})` },
+              { id: 'active', label: 'Active' },
+              { id: 'restricted', label: 'Restricted' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
+                filter === tab.id
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* User Directory */}
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <ShieldCheck className="w-4 h-4 text-indigo-600" />
+            <span>MirBook User Approvals & Accounts</span>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-slate-500">
+            {filteredUsers.length} shown
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="divide-y divide-slate-100">
+            {[1, 2, 3].map((row) => (
+              <div key={row} className="px-5 py-4 flex items-center justify-between gap-4">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-44 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-3 w-64 max-w-full bg-slate-100 rounded animate-pulse" />
+                </div>
+                <div className="h-8 w-24 bg-slate-100 rounded animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className="text-sm font-medium text-slate-900">No matching users</p>
+            <p className="text-xs text-slate-500 mt-1">
+              New profile signups will appear here for your approval.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {filteredUsers.map((item) => {
+              const isBusy = busyUid === item.uid;
+              const isSelfAdmin = item.role === 'super_admin';
+              const isConfirmingDelete = confirmDeleteUid === item.uid;
+
+              return (
+                <li
+                  key={item.uid}
+                  className="px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-slate-900 truncate">
+                        {item.fullName}
+                      </span>
+                      <span className="text-xs font-mono text-slate-500">
+                        @{item.username}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300">
+                        ·
+                      </span>
+                      <span
+                        className={`text-xs font-medium capitalize ${
+                          item.status === 'active'
+                            ? 'text-emerald-700'
+                            : item.status === 'pending'
+                              ? 'text-amber-700'
+                              : 'text-red-700'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                      {isSelfAdmin && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-300">
+                            ·
+                          </span>
+                          <span className="text-xs font-medium text-indigo-600">
+                            Super Admin
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
+                      <span className="font-mono text-slate-700 break-all">{item.email}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {item.authProvider === 'google' ? 'Google Auth' : 'Password Signup'}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        Joined {formatDate(item.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center flex-wrap gap-2 shrink-0">
+                    {!isSelfAdmin && item.status === 'pending' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void updateUserStatus(item, 'active')}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>Approve</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void updateUserStatus(item, 'rejected')}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Reject</span>
+                        </button>
+                      </>
+                    )}
+
+                    {!isSelfAdmin && item.status === 'active' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void updateUserStatus(item, 'suspended')}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                        <span>Suspend</span>
+                      </button>
+                    )}
+
+                    {!isSelfAdmin &&
+                      (item.status === 'rejected' || item.status === 'suspended') && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void updateUserStatus(item, 'active')}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>Activate</span>
+                        </button>
+                      )}
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenUserDatabase(item.uid)}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Database className="w-3.5 h-3.5" />
+                      <span>Data</span>
+                    </button>
+
+                    {!isSelfAdmin &&
+                      (isConfirmingDelete ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleDeleteUser(item.uid)}
+                            className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setConfirmDeleteUid(null)}
+                            aria-label="Cancel delete"
+                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setConfirmDeleteUid(item.uid)}
+                          aria-label={`Delete ${item.username}`}
+                          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      ))}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
