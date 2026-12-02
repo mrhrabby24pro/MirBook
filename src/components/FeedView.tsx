@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -457,9 +456,15 @@ export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: Post
     setDeleting(true);
     try {
       try {
-        await deleteDoc(doc(db, 'posts', post.id));
+        await updateDoc(doc(db, 'posts', post.id), {
+          isDeleted: true,
+          isPublic: false,
+          deletedBy: currentUid,
+          deletedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
       } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `posts/${post.id}`);
+        handleFirestoreError(err, OperationType.UPDATE, `posts/${post.id}`);
       }
     } catch (err) {
       setBoundaryError(() => {

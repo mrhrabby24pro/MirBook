@@ -200,6 +200,28 @@
           "type": "string",
           "format": "date-time"
         },
+        "hiddenFor0": {
+          "type": "boolean"
+        },
+        "hiddenFor1": {
+          "type": "boolean"
+        },
+        "clearedBeforeBy0": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "clearedBeforeBy1": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredBy": {
+          "type": "string",
+          "maxLength": 320
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -241,6 +263,25 @@
         },
         "audioDurationSec": {
           "type": "number"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "deletedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredBy": {
+          "type": "string",
+          "maxLength": 320
         },
         "createdAt": {
           "type": "string",
@@ -297,6 +338,25 @@
         },
         "isPublic": {
           "type": "boolean"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "deletedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recoveredBy": {
+          "type": "string",
+          "maxLength": 320
         },
         "createdAt": {
           "type": "string",
@@ -605,6 +665,10 @@
         "status": { "type": "string", "enum": ["ringing", "active", "ended", "declined", "missed"] },
         "offer": { "type": "object" },
         "answer": { "type": "object" },
+        "hiddenFor0": { "type": "boolean" },
+        "hiddenFor1": { "type": "boolean" },
+        "recoveredAt": { "type": "string", "format": "date-time" },
+        "recoveredBy": { "type": "string", "maxLength": 320 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

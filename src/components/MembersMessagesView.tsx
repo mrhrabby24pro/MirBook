@@ -12,16 +12,22 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
+  Check,
   Globe,
   MapPin,
   MessageSquare,
   Mic,
   Pause,
   Phone,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneMissed,
+  PhoneOutgoing,
   Play,
   Search,
   Send,
   Square,
+  Trash2,
   User,
   Users,
   X,
@@ -62,6 +68,10 @@ interface ConversationSummary {
   lastSenderId: string;
   lastReadBy0At: Timestamp | null;
   lastReadBy1At: Timestamp | null;
+  hiddenFor0: boolean;
+  hiddenFor1: boolean;
+  clearedBeforeBy0: Timestamp | null;
+  clearedBeforeBy1: Timestamp | null;
   updatedAt: Timestamp | null;
 }
 
@@ -72,6 +82,24 @@ interface ChatMessageItem {
   text: string;
   audioData?: string;
   audioDurationSec?: number;
+  isDeleted: boolean;
+  createdAt: Timestamp | null;
+}
+
+interface AudioCallLogItem {
+  id: string;
+  callerUid: string;
+  callerName: string;
+  callerUsername: string;
+  callerPhotoURL?: string;
+  calleeUid: string;
+  calleeName: string;
+  calleeUsername: string;
+  calleePhotoURL?: string;
+  participantIds: string[];
+  status: 'ringing' | 'active' | 'ended' | 'declined' | 'missed';
+  hiddenFor0: boolean;
+  hiddenFor1: boolean;
   createdAt: Timestamp | null;
 }
 
@@ -97,7 +125,17 @@ function formatMessageTime(ts: Timestamp | null): string {
   }).format(ts.toDate());
 }
 
-function VoiceMessagePlayer({
+function formatCallLogTime(ts: Timestamp | null): string {
+  if (!ts) return 'Just now';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(ts.toDate());
+}
+
+export function VoiceMessagePlayer({
   audioData,
   durationSec,
   isMine,
@@ -189,18 +227,25 @@ export function MembersMessagesView({
   onViewProfile,
 }: MembersMessagesViewProps) {
   const { user, profile, authReady, profileReady } = useAuth();
-  const { members, memberMap, loading: directoryLoading } = useDirectory();
+  const { members, memberMap, resolveMember, loading: directoryLoading } = useDirectory();
   const { startAudioCall } = useAudioCall();
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [callLogs, setCallLogs] = useState<AudioCallLogItem[]>([]);
+  const [callsLoading, setCallsLoading] = useState(false);
 
-  const [leftTab, setLeftTab] = useState<'people' | 'chats'>('people');
+  const [leftTab, setLeftTab] = useState<'people' | 'chats' | 'calls'>('people');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPeerUid, setSelectedPeerUid] = useState<string | null>(initialPeerUid ?? null);
   const [messageInput, setMessageInput] = useState('');
   const [sending, setSending] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+
+  // Soft-delete confirmations
+  const [confirmDeleteMsgId, setConfirmDeleteMsgId] = useState<string | null>(null);
+  const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
+  const [deletingBusy, setDeletingBusy] = useState(false);
 
   // Voice recording state
   const [recording, setRecording] = useState(false);
@@ -221,6 +266,11 @@ export function MembersMessagesView({
       onClearInitialPeer?.();
     }
   }, [initialPeerUid, onClearInitialPeer]);
+
+  useEffect(() => {
+    setConfirmDeleteChat(false);
+    setConfirmDeleteMsgId(null);
+  }, [selectedPeerUid]);
 
   useEffect(() => {
     if (!authReady || !profileReady || !user || !profile) return;
@@ -244,6 +294,12 @@ export function MembersMessagesView({
             lastSenderId: String(data.lastSenderId ?? ''),
             lastReadBy0At: data.lastReadBy0At instanceof Timestamp ? data.lastReadBy0At : null,
             lastReadBy1At: data.lastReadBy1At instanceof Timestamp ? data.lastReadBy1At : null,
+            hiddenFor0: Boolean(data.hiddenFor0),
+            hiddenFor1: Boolean(data.hiddenFor1),
+            clearedBeforeBy0:
+              data.clearedBeforeBy0 instanceof Timestamp ? data.clearedBeforeBy0 : null,
+            clearedBeforeBy1:
+              data.clearedBeforeBy1 instanceof Timestamp ? data.clearedBeforeBy1 : null,
             updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt : null,
           };
         });
@@ -256,6 +312,63 @@ export function MembersMessagesView({
         setBoundaryError(() => {
           handleFirestoreError(error, OperationType.LIST, 'conversations');
         });
+      }
+    );
+
+    return unsubscribe;
+  }, [authReady, profileReady, user, profile]);
+
+  // Real-time Audio Call history listener
+  useEffect(() => {
+    if (!authReady || !profileReady || !user || !profile) return;
+
+    setCallsLoading(true);
+    const callsQ = query(
+      collection(db, 'calls'),
+      where('participantIds', 'array-contains', user.uid)
+    );
+    const unsubscribe = onSnapshot(
+      callsQ,
+      (snapshot) => {
+        const list: AudioCallLogItem[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          const rawStatus = String(data.status ?? 'ended');
+          const status: AudioCallLogItem['status'] =
+            rawStatus === 'ringing' ||
+            rawStatus === 'active' ||
+            rawStatus === 'declined' ||
+            rawStatus === 'missed'
+              ? rawStatus
+              : 'ended';
+          return {
+            id: d.id,
+            callerUid: String(data.callerUid ?? ''),
+            callerName: String(data.callerName ?? 'Member'),
+            callerUsername: String(data.callerUsername ?? 'member'),
+            callerPhotoURL:
+              typeof data.callerPhotoURL === 'string' ? data.callerPhotoURL : undefined,
+            calleeUid: String(data.calleeUid ?? ''),
+            calleeName: String(data.calleeName ?? 'Member'),
+            calleeUsername: String(data.calleeUsername ?? 'member'),
+            calleePhotoURL:
+              typeof data.calleePhotoURL === 'string' ? data.calleePhotoURL : undefined,
+            participantIds: Array.isArray(data.participantIds)
+              ? data.participantIds.map(String)
+              : [],
+            status,
+            hiddenFor0: Boolean(data.hiddenFor0),
+            hiddenFor1: Boolean(data.hiddenFor1),
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+          };
+        });
+        list.sort(
+          (a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)
+        );
+        setCallLogs(list);
+        setCallsLoading(false);
+      },
+      () => {
+        setCallsLoading(false);
       }
     );
 
@@ -291,6 +404,7 @@ export function MembersMessagesView({
             audioData: typeof data.audioData === 'string' ? data.audioData : undefined,
             audioDurationSec:
               typeof data.audioDurationSec === 'number' ? data.audioDurationSec : undefined,
+            isDeleted: Boolean(data.isDeleted),
             createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
           };
         });
@@ -311,9 +425,28 @@ export function MembersMessagesView({
     return unsubscribe;
   }, [user, activeConversationId]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, selectedPeerUid]);
+  const visibleConversations = useMemo(() => {
+    if (!user) return [];
+    return conversations.filter((conv) => {
+      const myIndex = conv.participantIds[0] === user.uid ? 0 : 1;
+      const isHidden = myIndex === 0 ? conv.hiddenFor0 : conv.hiddenFor1;
+      const clearedAt = myIndex === 0 ? conv.clearedBeforeBy0 : conv.clearedBeforeBy1;
+      if (!isHidden) return true;
+      // Re-surface if a newer message arrived after the user cleared/deleted the chat
+      if (conv.updatedAt && clearedAt && conv.updatedAt.toMillis() > clearedAt.toMillis()) {
+        return true;
+      }
+      return false;
+    });
+  }, [conversations, user]);
+
+  const visibleCallLogs = useMemo(() => {
+    if (!user) return [];
+    return callLogs.filter((c) => {
+      const myIndex = c.participantIds[0] === user.uid ? 0 : 1;
+      return !(myIndex === 0 ? c.hiddenFor0 : c.hiddenFor1);
+    });
+  }, [callLogs, user]);
 
   const searchableMembers = useMemo<LiveDirectoryMember[]>(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -335,6 +468,28 @@ export function MembersMessagesView({
     ? conversations.find((c) => c.id === activeConversationId) ?? null
     : null;
 
+  const visibleMessages = useMemo(() => {
+    if (!user) return [];
+    const myIndex = existingConv?.participantIds[0] === user.uid ? 0 : 1;
+    const clearedBefore = existingConv
+      ? myIndex === 0
+        ? existingConv.clearedBeforeBy0
+        : existingConv.clearedBeforeBy1
+      : null;
+
+    return messages.filter((msg) => {
+      if (msg.isDeleted) return false;
+      if (clearedBefore && msg.createdAt && msg.createdAt.toMillis() <= clearedBefore.toMillis()) {
+        return false;
+      }
+      return true;
+    });
+  }, [messages, existingConv, user]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [visibleMessages.length, selectedPeerUid]);
+
   // Automatically mark thread as seen when current user is viewing it
   useEffect(() => {
     if (!user || !existingConv || !selectedPeerUid) return;
@@ -352,7 +507,7 @@ export function MembersMessagesView({
         console.error('Failed to update read receipt:', err);
       });
     }
-  }, [user, existingConv, selectedPeerUid, messages.length]);
+  }, [user, existingConv, selectedPeerUid, visibleMessages.length]);
 
   // Determine which outgoing message is the latest one seen by the peer
   const lastSeenOutgoingId = useMemo(() => {
@@ -363,13 +518,13 @@ export function MembersMessagesView({
 
     const peerReadMs = peerReadAt.toMillis();
     let candidateId: string | null = null;
-    for (const msg of messages) {
+    for (const msg of visibleMessages) {
       if (msg.senderId === user.uid && msg.createdAt && msg.createdAt.toMillis() <= peerReadMs) {
         candidateId = msg.id;
       }
     }
     return candidateId;
-  }, [user, selectedPeer, existingConv, messages]);
+  }, [user, selectedPeer, existingConv, visibleMessages]);
 
   async function sendChatPayload(opts: {
     messageType: 'text' | 'voice';
@@ -382,6 +537,7 @@ export function MembersMessagesView({
     const pair = getSortedPair(user.uid, selectedPeerUid);
     const myIndex = pair[0] === user.uid ? 0 : 1;
     const myReadField = myIndex === 0 ? 'lastReadBy0At' : 'lastReadBy1At';
+    const myHiddenField = myIndex === 0 ? 'hiddenFor0' : 'hiddenFor1';
     const preview = opts.text.slice(0, SCHEMA_LIMITS.CONVERSATION_PREVIEW_MAX);
     const convRef = doc(db, 'conversations', activeConversationId);
     const msgRef = doc(collection(db, 'conversations', activeConversationId, 'messages'));
@@ -394,12 +550,16 @@ export function MembersMessagesView({
 
     const batch = writeBatch(db);
     if (existingConv) {
-      batch.update(convRef, {
+      const convUpdate: Record<string, unknown> = {
         lastMessageText: preview,
         lastSenderId: user.uid,
         [myReadField]: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (myIndex === 0 ? existingConv.hiddenFor0 : existingConv.hiddenFor1) {
+        convUpdate[myHiddenField] = false;
+      }
+      batch.update(convRef, convUpdate);
     } else {
       batch.set(convRef, {
         participantIds: pair,
@@ -451,6 +611,66 @@ export function MembersMessagesView({
         OperationType.WRITE,
         `conversations/${activeConversationId}`
       );
+    }
+  }
+
+  async function handleSoftDeleteMessage(msgId: string) {
+    if (!user || !activeConversationId || deletingBusy) return;
+    setDeletingBusy(true);
+    const msgPath = `conversations/${activeConversationId}/messages/${msgId}`;
+    try {
+      try {
+        await updateDoc(doc(db, 'conversations', activeConversationId, 'messages', msgId), {
+          isDeleted: true,
+          deletedBy: user.uid,
+          deletedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, msgPath);
+      }
+      setConfirmDeleteMsgId(null);
+    } catch (err) {
+      setBoundaryError(() => {
+        throw err;
+      });
+    } finally {
+      setDeletingBusy(false);
+    }
+  }
+
+  async function handleSoftDeleteConversation() {
+    if (!user || !existingConv || deletingBusy) return;
+    setDeletingBusy(true);
+    const myIndex = existingConv.participantIds[0] === user.uid ? 0 : 1;
+    const payload =
+      myIndex === 0
+        ? { hiddenFor0: true, clearedBeforeBy0: serverTimestamp() }
+        : { hiddenFor1: true, clearedBeforeBy1: serverTimestamp() };
+    try {
+      try {
+        await updateDoc(doc(db, 'conversations', existingConv.id), payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `conversations/${existingConv.id}`);
+      }
+      setConfirmDeleteChat(false);
+      setSelectedPeerUid(null);
+    } catch (err) {
+      setBoundaryError(() => {
+        throw err;
+      });
+    } finally {
+      setDeletingBusy(false);
+    }
+  }
+
+  async function handleHideCallLog(call: AudioCallLogItem) {
+    if (!user) return;
+    const myIndex = call.participantIds[0] === user.uid ? 0 : 1;
+    const payload = myIndex === 0 ? { hiddenFor0: true } : { hiddenFor1: true };
+    try {
+      await updateDoc(doc(db, 'calls', call.id), payload);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `calls/${call.id}`);
     }
   }
 
@@ -582,37 +802,49 @@ export function MembersMessagesView({
 
   return (
     <div className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[560px]">
-      {/* Left Pane: Search Active Members & Recent Chats */}
+      {/* Left Pane: Search Active Members, Chats, & Call History */}
       <div
         className={`lg:col-span-5 border-b lg:border-b-0 lg:border-r border-[#E4E6EB] flex flex-col ${
           selectedPeerUid ? 'hidden lg:flex' : 'flex'
         }`}
       >
         <div className="p-4 border-b border-[#E4E6EB] space-y-3">
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#F0F2F5] rounded-xl">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-[#F0F2F5] rounded-xl">
             <button
               type="button"
               onClick={() => setLeftTab('people')}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-2.5 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                 leftTab === 'people'
                   ? 'bg-white text-[#1877F2] shadow-sm'
                   : 'text-[#65676B] hover:text-[#050505]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Find Members</span>
+              <span>People</span>
             </button>
             <button
               type="button"
               onClick={() => setLeftTab('chats')}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+              className={`min-h-[38px] px-2.5 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                 leftTab === 'chats'
                   ? 'bg-white text-[#1877F2] shadow-sm'
                   : 'text-[#65676B] hover:text-[#050505]'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              <span>Chats ({conversations.length})</span>
+              <span>Chats ({visibleConversations.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab('calls')}
+              className={`min-h-[38px] px-2.5 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                leftTab === 'calls'
+                  ? 'bg-white text-[#1877F2] shadow-sm'
+                  : 'text-[#65676B] hover:text-[#050505]'
+              }`}
+            >
+              <PhoneCall className="w-3.5 h-3.5" />
+              <span>Calls ({visibleCallLogs.length})</span>
             </button>
           </div>
 
@@ -718,78 +950,181 @@ export function MembersMessagesView({
                 );
               })
             )
-          ) : conversations.length === 0 ? (
+          ) : leftTab === 'chats' ? (
+            visibleConversations.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <p className="text-sm font-semibold text-[#050505]">No conversations yet</p>
+                <p className="text-xs text-[#65676B] mt-1">
+                  Search for an active member to start messaging.
+                </p>
+              </div>
+            ) : (
+              visibleConversations.map((conv) => {
+                const peerId = conv.participantIds.find((id) => id !== user?.uid);
+                if (!peerId) return null;
+                const peer = memberMap.get(peerId);
+                const isSelected = selectedPeerUid === peerId;
+
+                const myIndex = conv.participantIds[0] === user?.uid ? 0 : 1;
+                const myReadAt = myIndex === 0 ? conv.lastReadBy0At : conv.lastReadBy1At;
+                const isUnread =
+                  conv.lastSenderId !== user?.uid &&
+                  (!myReadAt ||
+                    (conv.updatedAt != null && myReadAt.toMillis() < conv.updatedAt.toMillis()));
+
+                return (
+                  <button
+                    key={conv.id}
+                    type="button"
+                    onClick={() => setSelectedPeerUid(peerId)}
+                    className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors ${
+                      isSelected ? 'bg-[#E7F3FF]' : 'hover:bg-[#F0F2F5]/70'
+                    }`}
+                  >
+                    <MemberAvatar
+                      name={peer?.fullName || `@${peerId.slice(0, 8)}`}
+                      photoURL={peer?.photoURL}
+                      isActive={peer?.isActive}
+                      size="lg"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`text-sm truncate ${
+                              isUnread ? 'font-bold text-[#050505]' : 'font-semibold text-[#050505]'
+                            }`}
+                          >
+                            {peer?.fullName || `@${peerId.slice(0, 8)}`}
+                          </span>
+                          {peer && (
+                            <MemberBadges
+                              isActive={peer.isActive}
+                              emailVerified={peer.emailVerified}
+                            />
+                          )}
+                        </div>
+                        <span
+                          className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                            isUnread ? 'text-[#1877F2] font-semibold' : 'text-[#65676B]'
+                          }`}
+                        >
+                          {formatMessageTime(conv.updatedAt)}
+                        </span>
+                      </div>
+                      <p
+                        className={`text-xs mt-1 truncate ${
+                          isUnread ? 'font-semibold text-[#050505]' : 'text-[#65676B]'
+                        }`}
+                      >
+                        {conv.lastSenderId === user?.uid ? 'You: ' : ''}
+                        {conv.lastMessageText}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })
+            )
+          ) : callsLoading ? (
+            <div className="p-4 space-y-3">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-14 rounded-xl bg-[#F0F2F5] animate-pulse" />
+              ))}
+            </div>
+          ) : visibleCallLogs.length === 0 ? (
             <div className="px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-[#050505]">No conversations yet</p>
+              <p className="text-sm font-semibold text-[#050505]">No audio calls yet</p>
               <p className="text-xs text-[#65676B] mt-1">
-                Search for an active member to start messaging.
+                Your audio call history is saved in Firebase.
               </p>
             </div>
           ) : (
-            conversations.map((conv) => {
-              const peerId = conv.participantIds.find((id) => id !== user?.uid);
-              if (!peerId) return null;
-              const peer = memberMap.get(peerId);
-              const isSelected = selectedPeerUid === peerId;
-
-              const myIndex = conv.participantIds[0] === user?.uid ? 0 : 1;
-              const myReadAt = myIndex === 0 ? conv.lastReadBy0At : conv.lastReadBy1At;
-              const isUnread =
-                conv.lastSenderId !== user?.uid &&
-                (!myReadAt ||
-                  (conv.updatedAt != null && myReadAt.toMillis() < conv.updatedAt.toMillis()));
+            visibleCallLogs.map((call) => {
+              const isOutgoing = call.callerUid === user?.uid;
+              const otherUid = isOutgoing ? call.calleeUid : call.callerUid;
+              const peerInfo = resolveMember(otherUid, {
+                fullName: isOutgoing ? call.calleeName : call.callerName,
+                username: isOutgoing ? call.calleeUsername : call.callerUsername,
+                photoURL: isOutgoing ? call.calleePhotoURL : call.callerPhotoURL,
+              });
+              const isMissedOrDeclined = call.status === 'missed' || call.status === 'declined';
 
               return (
-                <button
-                  key={conv.id}
-                  type="button"
-                  onClick={() => setSelectedPeerUid(peerId)}
-                  className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors ${
-                    isSelected ? 'bg-[#E7F3FF]' : 'hover:bg-[#F0F2F5]/70'
-                  }`}
+                <div
+                  key={call.id}
+                  className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F0F2F5]/70 transition-colors"
                 >
-                  <MemberAvatar
-                    name={peer?.fullName || `@${peerId.slice(0, 8)}`}
-                    photoURL={peer?.photoURL}
-                    isActive={peer?.isActive}
-                    size="lg"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className={`text-sm truncate ${
-                            isUnread ? 'font-bold text-[#050505]' : 'font-semibold text-[#050505]'
-                          }`}
-                        >
-                          {peer?.fullName || `@${peerId.slice(0, 8)}`}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPeerUid(otherUid)}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                  >
+                    <MemberAvatar
+                      name={peerInfo.fullName}
+                      photoURL={peerInfo.photoURL}
+                      isActive={peerInfo.isActive}
+                      size="lg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-semibold text-[#050505] truncate">
+                          {peerInfo.fullName}
                         </span>
-                        {peer && (
-                          <MemberBadges
-                            isActive={peer.isActive}
-                            emailVerified={peer.emailVerified}
-                          />
-                        )}
+                        <MemberBadges
+                          isActive={peerInfo.isActive}
+                          emailVerified={peerInfo.emailVerified}
+                        />
                       </div>
-                      <span
-                        className={`text-[11px] font-mono tabular-nums shrink-0 ${
-                          isUnread ? 'text-[#1877F2] font-semibold' : 'text-[#65676B]'
-                        }`}
-                      >
-                        {formatMessageTime(conv.updatedAt)}
-                      </span>
+                      <div className="flex items-center gap-1.5 text-xs mt-0.5">
+                        {isMissedOrDeclined ? (
+                          <PhoneMissed className="w-3.5 h-3.5 text-[#E41E3F] shrink-0" />
+                        ) : isOutgoing ? (
+                          <PhoneOutgoing className="w-3.5 h-3.5 text-[#31A24C] shrink-0" />
+                        ) : (
+                          <PhoneIncoming className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
+                        )}
+                        <span className={isMissedOrDeclined ? 'text-[#E41E3F]' : 'text-[#65676B]'}>
+                          {isOutgoing ? 'Outgoing' : 'Incoming'} · {call.status}
+                        </span>
+                        <span aria-hidden="true" className="text-[#DADDE1]">
+                          ·
+                        </span>
+                        <span className="text-[#65676B] font-mono text-[11px]">
+                          {formatCallLogTime(call.createdAt)}
+                        </span>
+                      </div>
                     </div>
-                    <p
-                      className={`text-xs mt-1 truncate ${
-                        isUnread ? 'font-semibold text-[#050505]' : 'text-[#65676B]'
-                      }`}
+                  </button>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void startAudioCall({
+                          uid: otherUid,
+                          fullName: peerInfo.fullName,
+                          username: peerInfo.username,
+                          photoURL: peerInfo.photoURL,
+                        })
+                      }
+                      aria-label={`Call ${peerInfo.fullName} again`}
+                      title="Call again"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#1877F2] hover:bg-[#E7F3FF]"
                     >
-                      {conv.lastSenderId === user?.uid ? 'You: ' : ''}
-                      {conv.lastMessageText}
-                    </p>
+                      <Phone className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleHideCallLog(call)}
+                      aria-label="Remove call from history"
+                      title="Remove call log"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5]"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
-                </button>
+                </div>
               );
             })
           )}
@@ -892,7 +1227,7 @@ export function MembersMessagesView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() =>
@@ -915,8 +1250,41 @@ export function MembersMessagesView({
                   onClick={() => onViewProfile(selectedPeer.uid)}
                   className="min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
                 >
-                  View Profile
+                  Profile
                 </button>
+                {existingConv &&
+                  (confirmDeleteChat ? (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={deletingBusy}
+                        onClick={() => void handleSoftDeleteConversation()}
+                        className="min-h-[38px] px-2.5 py-1 text-xs font-semibold text-white bg-[#E41E3F] rounded-lg hover:bg-[#C81835] inline-flex items-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Delete Chat</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingBusy}
+                        onClick={() => setConfirmDeleteChat(false)}
+                        aria-label="Cancel delete chat"
+                        className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#65676B] hover:bg-[#F0F2F5]"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteChat(true)}
+                      aria-label="Delete chat history"
+                      title="Delete chat history"
+                      className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  ))}
               </div>
             </div>
 
@@ -926,18 +1294,57 @@ export function MembersMessagesView({
                 <div className="text-xs text-[#65676B] text-center py-8">
                   Loading messages...
                 </div>
-              ) : messages.length === 0 ? (
+              ) : visibleMessages.length === 0 ? (
                 <div className="text-xs text-[#65676B] text-center py-10">
                   No messages yet. Say hello or send a voice message to {selectedPeer.fullName}.
                 </div>
               ) : (
-                messages.map((msg) => {
+                visibleMessages.map((msg) => {
                   const isMine = msg.senderId === user?.uid;
                   const showSeenAvatar = isMine && lastSeenOutgoingId === msg.id;
+                  const isConfirmingMsg = confirmDeleteMsgId === msg.id;
 
                   return (
-                    <div key={msg.id} className="space-y-1">
-                      <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                    <div key={msg.id} className="space-y-1 group">
+                      <div
+                        className={`flex items-center gap-1.5 ${
+                          isMine ? 'justify-end' : 'justify-start'
+                        }`}
+                      >
+                        {isMine &&
+                          (isConfirmingMsg ? (
+                            <div className="inline-flex items-center gap-1 bg-[#F0F2F5] rounded-full px-1.5 py-0.5">
+                              <button
+                                type="button"
+                                disabled={deletingBusy}
+                                onClick={() => void handleSoftDeleteMessage(msg.id)}
+                                aria-label="Confirm delete message"
+                                className="w-6 h-6 rounded-full bg-[#E41E3F] text-white inline-flex items-center justify-center hover:bg-[#C81835]"
+                              >
+                                <Check className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingBusy}
+                                onClick={() => setConfirmDeleteMsgId(null)}
+                                aria-label="Cancel delete message"
+                                className="w-6 h-6 rounded-full text-[#65676B] hover:bg-[#E4E6EB] inline-flex items-center justify-center"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteMsgId(msg.id)}
+                              aria-label="Delete message"
+                              title="Delete message"
+                              className="opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-7 h-7 rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] inline-flex items-center justify-center transition-opacity"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          ))}
+
                         <div
                           className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
                             isMine

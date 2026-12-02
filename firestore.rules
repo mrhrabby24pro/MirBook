@@ -211,6 +211,12 @@ service cloud.firestore {
           'lastSenderId',
           'lastReadBy0At',
           'lastReadBy1At',
+          'hiddenFor0',
+          'hiddenFor1',
+          'clearedBeforeBy0',
+          'clearedBeforeBy1',
+          'recoveredAt',
+          'recoveredBy',
           'createdAt',
           'updatedAt'
         ])
@@ -222,6 +228,12 @@ service cloud.firestore {
         && data.lastSenderId in data.participantIds
         && (!('lastReadBy0At' in data) || data.lastReadBy0At is timestamp)
         && (!('lastReadBy1At' in data) || data.lastReadBy1At is timestamp)
+        && (!('hiddenFor0' in data) || data.hiddenFor0 is bool)
+        && (!('hiddenFor1' in data) || data.hiddenFor1 is bool)
+        && (!('clearedBeforeBy0' in data) || data.clearedBeforeBy0 is timestamp)
+        && (!('clearedBeforeBy1' in data) || data.clearedBeforeBy1 is timestamp)
+        && (!('recoveredAt' in data) || data.recoveredAt is timestamp)
+        && (!('recoveredBy' in data) || (data.recoveredBy is string && data.recoveredBy.size() <= 320))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -235,10 +247,14 @@ service cloud.firestore {
           'text',
           'audioData',
           'audioDurationSec',
+          'isDeleted',
+          'deletedBy',
+          'deletedAt',
+          'recoveredAt',
+          'recoveredBy',
           'createdAt'
         ])
         && isValidId(data.senderId)
-        && data.senderId == request.auth.uid
         && isValidParticipantPair(data.participantIds)
         && (!('messageType' in data) || (data.messageType is string && data.messageType in ['text', 'voice']))
         && data.text is string
@@ -247,6 +263,11 @@ service cloud.firestore {
         && (!('audioData' in data) || (data.audioData is string && data.audioData.size() >= 20 && data.audioData.size() <= 160000))
         && (!('audioDurationSec' in data) || ((data.audioDurationSec is int || data.audioDurationSec is float) && data.audioDurationSec >= 0 && data.audioDurationSec <= 60))
         && (!('messageType' in data) || data.messageType != 'voice' || ('audioData' in data))
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('deletedBy' in data) || isValidId(data.deletedBy))
+        && (!('deletedAt' in data) || data.deletedAt is timestamp)
+        && (!('recoveredAt' in data) || data.recoveredAt is timestamp)
+        && (!('recoveredBy' in data) || (data.recoveredBy is string && data.recoveredBy.size() <= 320))
         && data.createdAt is timestamp;
     }
 
@@ -275,6 +296,11 @@ service cloud.firestore {
           'commentCount',
           'lastCommentId',
           'isPublic',
+          'isDeleted',
+          'deletedBy',
+          'deletedAt',
+          'recoveredAt',
+          'recoveredBy',
           'createdAt',
           'updatedAt'
         ])
@@ -298,6 +324,11 @@ service cloud.firestore {
         && data.commentCount >= 0
         && (!('lastCommentId' in data) || isValidId(data.lastCommentId))
         && data.isPublic is bool
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('deletedBy' in data) || isValidId(data.deletedBy))
+        && (!('deletedAt' in data) || data.deletedAt is timestamp)
+        && (!('recoveredAt' in data) || data.recoveredAt is timestamp)
+        && (!('recoveredBy' in data) || (data.recoveredBy is string && data.recoveredBy.size() <= 320))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -728,38 +759,74 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isValidId(conversationId)
         && isValidConversation(incoming())
-        && request.auth.uid in existing().participantIds
-        && isActiveUser(request.auth.uid)
         && incoming().participantIds == existing().participantIds
         && incoming().createdAt == existing().createdAt
         && (
           (
-            incoming().lastSenderId == request.auth.uid
-            && incoming().updatedAt == request.time
+            isAdmin()
+            && incoming().lastMessageText == existing().lastMessageText
+            && incoming().lastSenderId == existing().lastSenderId
+            && incoming().recoveredAt == request.time
+            && incoming().recoveredBy == request.auth.token.email
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'lastMessageText',
-              'lastSenderId',
-              'lastReadBy0At',
-              'lastReadBy1At',
+              'hiddenFor0',
+              'hiddenFor1',
+              'clearedBeforeBy0',
+              'clearedBeforeBy1',
+              'recoveredAt',
+              'recoveredBy',
               'updatedAt'
             ])
-            && (!('lastReadBy0At' in incoming().diff(existing()).affectedKeys()) || (request.auth.uid == existing().participantIds[0] && incoming().lastReadBy0At == request.time))
-            && (!('lastReadBy1At' in incoming().diff(existing()).affectedKeys()) || (request.auth.uid == existing().participantIds[1] && incoming().lastReadBy1At == request.time))
           )
           || (
-            incoming().lastMessageText == existing().lastMessageText
-            && incoming().lastSenderId == existing().lastSenderId
-            && incoming().updatedAt == existing().updatedAt
+            request.auth.uid in existing().participantIds
+            && isActiveUser(request.auth.uid)
             && (
               (
-                request.auth.uid == existing().participantIds[0]
-                && incoming().diff(existing()).affectedKeys().hasOnly(['lastReadBy0At'])
-                && incoming().lastReadBy0At == request.time
+                incoming().lastSenderId == request.auth.uid
+                && incoming().updatedAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'lastMessageText',
+                  'lastSenderId',
+                  'lastReadBy0At',
+                  'lastReadBy1At',
+                  'hiddenFor0',
+                  'hiddenFor1',
+                  'updatedAt'
+                ])
+                && (!('lastReadBy0At' in incoming().diff(existing()).affectedKeys()) || (request.auth.uid == existing().participantIds[0] && incoming().lastReadBy0At == request.time))
+                && (!('lastReadBy1At' in incoming().diff(existing()).affectedKeys()) || (request.auth.uid == existing().participantIds[1] && incoming().lastReadBy1At == request.time))
+                && (!('hiddenFor0' in incoming().diff(existing()).affectedKeys()) || (incoming().hiddenFor0 == false && request.auth.uid == existing().participantIds[0]))
+                && (!('hiddenFor1' in incoming().diff(existing()).affectedKeys()) || (incoming().hiddenFor1 == false && request.auth.uid == existing().participantIds[1]))
               )
               || (
-                request.auth.uid == existing().participantIds[1]
-                && incoming().diff(existing()).affectedKeys().hasOnly(['lastReadBy1At'])
-                && incoming().lastReadBy1At == request.time
+                incoming().lastMessageText == existing().lastMessageText
+                && incoming().lastSenderId == existing().lastSenderId
+                && incoming().updatedAt == existing().updatedAt
+                && (
+                  (
+                    request.auth.uid == existing().participantIds[0]
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['lastReadBy0At'])
+                    && incoming().lastReadBy0At == request.time
+                  )
+                  || (
+                    request.auth.uid == existing().participantIds[1]
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['lastReadBy1At'])
+                    && incoming().lastReadBy1At == request.time
+                  )
+                  || (
+                    request.auth.uid == existing().participantIds[0]
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['hiddenFor0', 'clearedBeforeBy0'])
+                    && incoming().hiddenFor0 == true
+                    && incoming().clearedBeforeBy0 == request.time
+                  )
+                  || (
+                    request.auth.uid == existing().participantIds[1]
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['hiddenFor1', 'clearedBeforeBy1'])
+                    && incoming().hiddenFor1 == true
+                    && incoming().clearedBeforeBy1 == request.time
+                  )
+                )
               )
             )
           )
@@ -787,6 +854,7 @@ service cloud.firestore {
           && isValidId(conversationId)
           && isValidId(messageId)
           && isValidChatMessage(incoming())
+          && incoming().senderId == request.auth.uid
           && isActiveUser(request.auth.uid)
           && incoming().createdAt == request.time
           && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
@@ -795,7 +863,47 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.lastSenderId == request.auth.uid
           && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.updatedAt == request.time;
 
-        allow update: if false;
+        allow update: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().senderId == existing().senderId
+          && incoming().participantIds == existing().participantIds
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && (
+            (
+              isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'isDeleted',
+                'deletedBy',
+                'deletedAt',
+                'recoveredAt',
+                'recoveredBy'
+              ])
+              && (
+                incoming().isDeleted == true
+                || (
+                  incoming().isDeleted == false
+                  && incoming().recoveredAt == request.time
+                  && incoming().recoveredBy == request.auth.token.email
+                )
+              )
+            )
+            || (
+              existing().senderId == request.auth.uid
+              && isActiveUser(request.auth.uid)
+              && incoming().isDeleted == true
+              && incoming().deletedBy == request.auth.uid
+              && incoming().deletedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'isDeleted',
+                'deletedBy',
+                'deletedAt'
+              ])
+            )
+          );
+
         allow delete: if isAdmin() && isValidId(conversationId) && isValidId(messageId);
       }
     }
@@ -824,10 +932,10 @@ service cloud.firestore {
         && incoming().authorUid == existing().authorUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().isPublic == existing().isPublic
         && (
           (
-            (isAdmin() || (existing().authorUid == request.auth.uid && isActiveUser(request.auth.uid)))
+            incoming().isPublic == existing().isPublic
+            && (isAdmin() || (existing().authorUid == request.auth.uid && isActiveUser(request.auth.uid)))
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'authorName',
               'authorPhotoURL',
@@ -838,7 +946,8 @@ service cloud.firestore {
             ])
           )
           || (
-            isActiveUser(request.auth.uid)
+            incoming().isPublic == existing().isPublic
+            && isActiveUser(request.auth.uid)
             && incoming().diff(existing()).affectedKeys().hasOnly(['likeCount', 'updatedAt'])
             && (
               (
@@ -853,16 +962,53 @@ service cloud.firestore {
             )
           )
           || (
-            isActiveUser(request.auth.uid)
+            incoming().isPublic == existing().isPublic
+            && isActiveUser(request.auth.uid)
             && incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'lastCommentId', 'updatedAt'])
             && incoming().commentCount == existing().commentCount + 1
             && 'lastCommentId' in incoming()
             && isValidId(incoming().lastCommentId)
             && existsAfter(/databases/$(database)/documents/posts/$(postId)/comments/$(incoming().lastCommentId))
           )
+          || (
+            existing().authorUid == request.auth.uid
+            && isActiveUser(request.auth.uid)
+            && incoming().isDeleted == true
+            && incoming().isPublic == false
+            && incoming().deletedBy == request.auth.uid
+            && incoming().deletedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isDeleted',
+              'isPublic',
+              'deletedBy',
+              'deletedAt',
+              'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isDeleted',
+              'isPublic',
+              'deletedBy',
+              'deletedAt',
+              'recoveredAt',
+              'recoveredBy',
+              'updatedAt'
+            ])
+            && (
+              (incoming().isDeleted == true && incoming().isPublic == false)
+              || (
+                incoming().isDeleted == false
+                && incoming().isPublic == true
+                && incoming().recoveredAt == request.time
+                && incoming().recoveredBy == request.auth.token.email
+              )
+            )
+          )
         );
 
-      allow delete: if isValidId(postId) && (isAdmin() || existing().authorUid == request.auth.uid);
+      allow delete: if isValidId(postId) && isAdmin();
 
       match /likes/{userId} {
         allow get: if isSignedIn()
@@ -1129,6 +1275,10 @@ service cloud.firestore {
           'status',
           'offer',
           'answer',
+          'hiddenFor0',
+          'hiddenFor1',
+          'recoveredAt',
+          'recoveredBy',
           'createdAt',
           'updatedAt'
         ])
@@ -1159,6 +1309,10 @@ service cloud.firestore {
         && isValidSdpPayload(data.offer)
         && data.offer.type == 'offer'
         && (!('answer' in data) || (isValidSdpPayload(data.answer) && data.answer.type == 'answer'))
+        && (!('hiddenFor0' in data) || data.hiddenFor0 is bool)
+        && (!('hiddenFor1' in data) || data.hiddenFor1 is bool)
+        && (!('recoveredAt' in data) || data.recoveredAt is timestamp)
+        && (!('recoveredBy' in data) || (data.recoveredBy is string && data.recoveredBy.size() <= 320))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1199,16 +1353,51 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && isValidId(callId)
         && isValidAudioCall(incoming())
-        && request.auth.uid in existing().participantIds
-        && isActiveUser(request.auth.uid)
         && incoming().callerUid == existing().callerUid
         && incoming().calleeUid == existing().calleeUid
         && incoming().participantIds == existing().participantIds
         && incoming().offer == existing().offer
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answer', 'updatedAt'])
-        && (!('answer' in incoming().diff(existing()).affectedKeys()) || request.auth.uid == existing().calleeUid);
+        && (
+          (
+            isAdmin()
+            && incoming().status == existing().status
+            && incoming().recoveredAt == request.time
+            && incoming().recoveredBy == request.auth.token.email
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'hiddenFor0',
+              'hiddenFor1',
+              'recoveredAt',
+              'recoveredBy',
+              'updatedAt'
+            ])
+          )
+          || (
+            request.auth.uid in existing().participantIds
+            && isActiveUser(request.auth.uid)
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answer', 'updatedAt'])
+            && (!('answer' in incoming().diff(existing()).affectedKeys()) || request.auth.uid == existing().calleeUid)
+          )
+          || (
+            request.auth.uid in existing().participantIds
+            && isActiveUser(request.auth.uid)
+            && incoming().status == existing().status
+            && incoming().updatedAt == existing().updatedAt
+            && (
+              (
+                request.auth.uid == existing().participantIds[0]
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hiddenFor0'])
+                && incoming().hiddenFor0 == true
+              )
+              || (
+                request.auth.uid == existing().participantIds[1]
+                && incoming().diff(existing()).affectedKeys().hasOnly(['hiddenFor1'])
+                && incoming().hiddenFor1 == true
+              )
+            )
+          )
+        );
 
       allow delete: if isAdmin() && isValidId(callId);
 

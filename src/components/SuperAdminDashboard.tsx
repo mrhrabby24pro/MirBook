@@ -9,11 +9,13 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  ArchiveRestore,
   Ban,
   Check,
   Clock,
   Database,
   ExternalLink,
+  History,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -31,9 +33,10 @@ import {
   SUPER_ADMIN_EMAIL,
 } from '../lib/firebase';
 import { MemberAvatar, MemberBadges } from './MemberBadges';
+import { RecoveryVaultView } from './RecoveryVaultView';
 
 type UserFilter = 'all' | 'pending' | 'active' | 'restricted';
-type AdminPanelView = 'approvals' | 'members';
+type AdminPanelView = 'approvals' | 'members' | 'recovery';
 
 interface SuperAdminDashboardProps {
   initialView?: AdminPanelView;
@@ -104,6 +107,7 @@ export function SuperAdminDashboard({
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [panelView, setPanelView] = useState<AdminPanelView>(initialView);
+  const [recoveryUid, setRecoveryUid] = useState<string>('');
   const [filter, setFilter] = useState<UserFilter>('all');
   const [search, setSearch] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
@@ -380,6 +384,21 @@ export function SuperAdminDashboard({
             <Users className="w-4 h-4" />
             <span>Members ({counts.total})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRecoveryUid('');
+              setPanelView('recovery');
+            }}
+            className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg inline-flex items-center gap-2 transition-colors ${
+              panelView === 'recovery'
+                ? 'bg-white text-[#1877F2] shadow-sm'
+                : 'text-[#65676B] hover:text-[#050505]'
+            }`}
+          >
+            <ArchiveRestore className="w-4 h-4" />
+            <span>Backup & Recovery</span>
+          </button>
         </div>
 
         <p className="text-xs text-[#65676B]">
@@ -415,8 +434,12 @@ export function SuperAdminDashboard({
         </div>
       </div>
 
-      {/* Search & Status Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {panelView === 'recovery' ? (
+        <RecoveryVaultView users={users} initialFilterUid={recoveryUid} />
+      ) : (
+        <>
+          {/* Search & Status Filters */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#65676B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -707,6 +730,19 @@ export function SuperAdminDashboard({
 
                     <button
                       type="button"
+                      onClick={() => {
+                        setRecoveryUid(item.uid);
+                        setPanelView('recovery');
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
+                      title={`Inspect & recover @${item.username}'s chats, audio, and posts`}
+                    >
+                      <History className="w-3.5 h-3.5 text-[#1877F2]" />
+                      <span>Backup</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => onOpenUserDatabase(item.uid)}
                       className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap shrink-0"
                     >
@@ -754,6 +790,8 @@ export function SuperAdminDashboard({
           </ul>
         )}
       </div>
+        </>
+      )}
 
       {/* Temporary Block Modal */}
       {tempBlockTarget && (
