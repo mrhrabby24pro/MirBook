@@ -1,9 +1,15 @@
-import { ArrowRight, Database, MessageSquare, UserCog } from 'lucide-react';
+import { ArrowRight, MessageSquare, Newspaper, UserCog } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { MemberBadges } from './MemberBadges';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export type AppSection = 'admin' | 'workspace' | 'messages' | 'database' | 'account';
+export type AppSection =
+  | 'admin'
+  | 'feed'
+  | 'messages'
+  | 'notifications'
+  | 'database'
+  | 'account';
 
 interface WorkspaceViewProps {
   onNavigate: (section: AppSection) => void;
@@ -55,27 +61,27 @@ export function WorkspaceView({ onNavigate }: WorkspaceViewProps) {
             Welcome, {firstName}. Your MirBook account is active.
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-8">
-            Search active members to message them in real time, manage your database records, or
-            customize your profile details and avatar.
+            Share posts and photos on the community feed, send text or voice messages to active
+            members, and customize your profile details.
           </p>
 
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
             <button
               type="button"
-              onClick={() => onNavigate('messages')}
+              onClick={() => onNavigate('feed')}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
             >
-              <MessageSquare className="w-4 h-4" />
-              <span>Find & Message Users</span>
+              <Newspaper className="w-4 h-4" />
+              <span>Open Community Feed</span>
               <ArrowRight className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('database')}
+              onClick={() => onNavigate('messages')}
               className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 whitespace-nowrap shrink-0"
             >
-              <Database className="w-4 h-4" />
-              <span>Database</span>
+              <MessageSquare className="w-4 h-4" />
+              <span>Messages</span>
             </button>
             <button
               type="button"

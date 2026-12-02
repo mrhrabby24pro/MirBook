@@ -150,7 +150,7 @@
     },
     "Conversation": {
       "title": "Conversation",
-      "description": "Direct messaging thread metadata between two active MirBook members.",
+      "description": "Direct messaging thread metadata and read receipts between two active MirBook members.",
       "type": "object",
       "properties": {
         "participantIds": {
@@ -168,6 +168,14 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "lastReadBy0At": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastReadBy1At": {
+          "type": "string",
+          "format": "date-time"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -181,7 +189,7 @@
     },
     "ChatMessage": {
       "title": "ChatMessage",
-      "description": "Individual direct message inside a conversation.",
+      "description": "Individual text or voice direct message inside a conversation.",
       "type": "object",
       "properties": {
         "senderId": {
@@ -194,10 +202,21 @@
           "type": "array",
           "description": "Participant UIDs matching parent conversation."
         },
+        "messageType": {
+          "type": "string",
+          "enum": ["text", "voice"]
+        },
         "text": {
           "type": "string",
           "minLength": 1,
           "maxLength": 1000
+        },
+        "audioData": {
+          "type": "string",
+          "maxLength": 160000
+        },
+        "audioDurationSec": {
+          "type": "number"
         },
         "createdAt": {
           "type": "string",
@@ -206,9 +225,285 @@
       },
       "required": ["senderId", "participantIds", "text", "createdAt"]
     },
+    "Post": {
+      "title": "Post",
+      "description": "Community feed post with optional image, visible to all active MirBook members.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "authorPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "authorVerified": {
+          "type": "boolean"
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "imageURL": {
+          "type": "string",
+          "maxLength": 280000
+        },
+        "likeCount": {
+          "type": "integer"
+        },
+        "commentCount": {
+          "type": "integer"
+        },
+        "lastCommentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorVerified",
+        "caption",
+        "likeCount",
+        "commentCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "User like record on a community post.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "postId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment written by an active member on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "authorPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "authorVerified": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "postId",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorVerified",
+        "text",
+        "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for messages, profile visits, likes, and comments.",
+      "type": "object",
+      "properties": {
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "senderUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "senderPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "type": {
+          "type": "string",
+          "enum": ["message", "profile_visit", "post_like", "post_comment"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "visitDurationSec": {
+          "type": "integer"
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recipientUid",
+        "senderUid",
+        "senderName",
+        "senderUsername",
+        "type",
+        "text",
+        "isRead",
+        "createdAt"
+      ]
+    },
+    "ProfileVisit": {
+      "title": "ProfileVisit",
+      "description": "Profile visit log capturing visitor identity and time spent viewing a member profile.",
+      "type": "object",
+      "properties": {
+        "profileUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "visitorUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "visitorPhotoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "visitorVerified": {
+          "type": "boolean"
+        },
+        "durationSeconds": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "profileUid",
+        "visitorUid",
+        "visitorName",
+        "visitorUsername",
+        "visitorVerified",
+        "durationSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "WorkspaceRecord": {
       "title": "WorkspaceRecord",
-      "description": "User-scoped Firestore document managed by active users and Super Admin.",
+      "description": "Super Admin managed Firestore database record.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -249,7 +544,7 @@
     },
     "/users/{userId}/records/{recordId}": {
       "schema": { "$ref": "#/entities/WorkspaceRecord" },
-      "description": "User-scoped collection accessible to approved active owners and Super Admin."
+      "description": "Database records managed by Super Admin."
     },
     "/directory/{userId}": {
       "schema": { "$ref": "#/entities/MemberDirectory" },
@@ -257,11 +552,31 @@
     },
     "/conversations/{conversationId}": {
       "schema": { "$ref": "#/entities/Conversation" },
-      "description": "1-to-1 conversation threads between active MirBook members."
+      "description": "1-to-1 conversation threads and read receipts between active MirBook members."
     },
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ChatMessage" },
-      "description": "Immutable direct messages within a conversation."
+      "description": "Immutable text and voice messages within a conversation."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Community posts with images visible to all active members."
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Atomic per-user like records on a post."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Immutable comments on a community post."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app notifications scoped to each recipient."
+    },
+    "/profileVisits/{visitId}": {
+      "schema": { "$ref": "#/entities/ProfileVisit" },
+      "description": "Profile visit logs tracking visitor identity and dwell duration."
     }
   }
 }

@@ -1,19 +1,59 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  collection,
+  onSnapshot,
+  query,
+  Timestamp,
+  where,
+} from 'firebase/firestore';
+import {
   Camera,
   Check,
+  Clock,
+  Eye,
   LogOut,
   MailCheck,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { SCHEMA_LIMITS } from '../lib/firebase';
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  SCHEMA_LIMITS,
+} from '../lib/firebase';
+import { formatDuration } from '../utils/audioRecorder';
 import { compressAvatarImage } from '../utils/imageUpload';
 import { MemberBadges } from './MemberBadges';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export function AccountView() {
+interface ProfileVisitItem {
+  id: string;
+  visitorUid: string;
+  visitorName: string;
+  visitorUsername: string;
+  visitorPhotoURL?: string;
+  visitorVerified: boolean;
+  durationSeconds: number;
+  createdAt: Timestamp | null;
+}
+
+interface AccountViewProps {
+  onViewProfile: (uid: string) => void;
+}
+
+function formatVisitTime(ts: Timestamp | null): string {
+  if (!ts) return 'Just now';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(ts.toDate());
+}
+
+export function AccountView({ onViewProfile }: AccountViewProps) {
   const {
     user,
     profile,
@@ -36,6 +76,9 @@ export function AccountView() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
+  const [visitors, setVisitors] = useState<ProfileVisitItem[]>([]);
+  const [visitorsLoading, setVisitorsLoading] = useState(true);
+  const [, setBoundaryError] = useState<unknown>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -47,6 +90,47 @@ export function AccountView() {
     setWebsite(profile.website ?? '');
     setPendingPhoto(undefined);
   }, [profile]);
+
+  // Real-time Profile Visitors list with visit duration
+  useEffect(() => {
+    if (!user) return;
+    const visitsQuery = query(
+      collection(db, 'profileVisits'),
+      where('profileUid', '==', user.uid)
+    );
+    const unsubscribe = onSnapshot(
+      visitsQuery,
+      (snapshot) => {
+        const list: ProfileVisitItem[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            visitorUid: String(data.visitorUid ?? ''),
+            visitorName: String(data.visitorName ?? 'Member'),
+            visitorUsername: String(data.visitorUsername ?? 'member'),
+            visitorPhotoURL:
+              typeof data.visitorPhotoURL === 'string' ? data.visitorPhotoURL : undefined,
+            visitorVerified: Boolean(data.visitorVerified),
+            durationSeconds:
+              typeof data.durationSeconds === 'number' ? data.durationSeconds : 0,
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+          };
+        });
+        list.sort(
+          (a, b) => (b.createdAt?.toMillis() ?? Date.now()) - (a.createdAt?.toMillis() ?? Date.now())
+        );
+        setVisitors(list);
+        setVisitorsLoading(false);
+      },
+      (error) => {
+        setVisitorsLoading(false);
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.LIST, 'profileVisits');
+        });
+      }
+    );
+    return unsubscribe;
+  }, [user]);
 
   const previewAvatar =
     pendingPhoto === null
@@ -337,6 +421,76 @@ export function AccountView() {
             </button>
           </div>
         </form>
+      </section>
+
+      {/* Profile Visitors Log */}
+      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Eye className="w-4 h-4 text-slate-700" />
+            <h3 className="text-sm font-semibold text-slate-900">Profile Visitors</h3>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-slate-500">
+            {visitors.length} {visitors.length === 1 ? 'visit' : 'visits'}
+          </span>
+        </div>
+
+        {visitorsLoading ? (
+          <div className="p-6 space-y-3">
+            {[1, 2].map((i) => (
+              <div key={i} className="h-12 bg-slate-100 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : visitors.length === 0 ? (
+          <div className="px-6 py-10 text-center text-xs text-slate-500">
+            No one has visited your profile yet. When another member opens your profile, their name
+            and visit duration will appear here.
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {visitors.map((visit) => (
+              <li key={visit.id}>
+                <button
+                  type="button"
+                  onClick={() => onViewProfile(visit.visitorUid)}
+                  className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {visit.visitorPhotoURL ? (
+                      <img
+                        src={visit.visitorPhotoURL}
+                        alt={visit.visitorName}
+                        referrerPolicy="no-referrer"
+                        className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                        {visit.visitorName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm font-semibold text-slate-900 truncate">
+                          {visit.visitorName}
+                        </span>
+                        <MemberBadges isActive emailVerified={visit.visitorVerified} />
+                      </div>
+                      <p className="text-xs font-mono text-slate-500 truncate">
+                        @{visit.visitorUsername} · {formatVisitTime(visit.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-slate-700 whitespace-nowrap shrink-0">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    <span>{formatDuration(visit.durationSeconds)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Email Verification Section for Verified Badge */}

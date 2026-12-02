@@ -6,6 +6,7 @@ import {
   query,
   serverTimestamp,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -14,9 +15,15 @@ import {
   Globe,
   MapPin,
   MessageSquare,
+  Mic,
+  Pause,
+  Play,
   Search,
   Send,
+  Square,
+  User,
   Users,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
@@ -25,6 +32,11 @@ import {
   OperationType,
   SCHEMA_LIMITS,
 } from '../lib/firebase';
+import {
+  blobToVoiceDataUrl,
+  formatClockDuration,
+  pickSupportedAudioMimeType,
+} from '../utils/audioRecorder';
 import { MemberBadges } from './MemberBadges';
 
 export interface DirectoryMember {
@@ -45,14 +57,25 @@ interface ConversationSummary {
   participantIds: string[];
   lastMessageText: string;
   lastSenderId: string;
+  lastReadBy0At: Timestamp | null;
+  lastReadBy1At: Timestamp | null;
   updatedAt: Timestamp | null;
 }
 
 interface ChatMessageItem {
   id: string;
   senderId: string;
+  messageType: 'text' | 'voice';
   text: string;
+  audioData?: string;
+  audioDurationSec?: number;
   createdAt: Timestamp | null;
+}
+
+interface MembersMessagesViewProps {
+  initialPeerUid?: string | null;
+  onClearInitialPeer?: () => void;
+  onViewProfile: (uid: string) => void;
 }
 
 function getConversationId(uidA: string, uidB: string): string {
@@ -71,7 +94,97 @@ function formatMessageTime(ts: Timestamp | null): string {
   }).format(ts.toDate());
 }
 
-export function MembersMessagesView() {
+function VoiceMessagePlayer({
+  audioData,
+  durationSec,
+  isMine,
+}: {
+  audioData: string;
+  durationSec: number;
+  isMine: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const audio = new Audio(audioData);
+    audioRef.current = audio;
+
+    const onTime = () => {
+      if (audio.duration && Number.isFinite(audio.duration)) {
+        setProgress(Math.min(100, (audio.currentTime / audio.duration) * 100));
+      }
+    };
+    const onEnd = () => {
+      setPlaying(false);
+      setProgress(0);
+    };
+    const onPause = () => setPlaying(false);
+
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('ended', onEnd);
+    audio.addEventListener('pause', onPause);
+
+    return () => {
+      audio.pause();
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('ended', onEnd);
+      audio.removeEventListener('pause', onPause);
+    };
+  }, [audioData]);
+
+  function togglePlay() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+    } else {
+      void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-2.5 min-w-[180px] sm:min-w-[210px]">
+      <button
+        type="button"
+        onClick={togglePlay}
+        aria-label={playing ? 'Pause voice message' : 'Play voice message'}
+        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+          isMine
+            ? 'bg-white/20 text-white hover:bg-white/30'
+            : 'bg-slate-900 text-white hover:bg-slate-800'
+        }`}
+      >
+        {playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5" />}
+      </button>
+
+      <div className="flex-1 space-y-1">
+        <div
+          className={`h-1.5 rounded-full overflow-hidden ${
+            isMine ? 'bg-white/25' : 'bg-slate-200'
+          }`}
+        >
+          <div
+            className={`h-full transition-all ${isMine ? 'bg-white' : 'bg-indigo-600'}`}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="flex items-center justify-between text-[10px] font-mono tabular-nums opacity-85">
+          <span>Voice</span>
+          <span>{formatClockDuration(durationSec)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MembersMessagesView({
+  initialPeerUid,
+  onClearInitialPeer,
+  onViewProfile,
+}: MembersMessagesViewProps) {
   const { user, profile, authReady, profileReady } = useAuth();
   const [members, setMembers] = useState<DirectoryMember[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -81,20 +194,35 @@ export function MembersMessagesView() {
 
   const [leftTab, setLeftTab] = useState<'people' | 'chats'>('people');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPeerUid, setSelectedPeerUid] = useState<string | null>(null);
+  const [selectedPeerUid, setSelectedPeerUid] = useState<string | null>(initialPeerUid ?? null);
   const [messageInput, setMessageInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [, setBoundaryError] = useState<unknown>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
 
+  // Voice recording state
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordStartRef = useRef<number>(0);
+  const cancelRecordingRef = useRef(false);
+
+  const [, setBoundaryError] = useState<unknown>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (initialPeerUid) {
+      setSelectedPeerUid(initialPeerUid);
+      setLeftTab('chats');
+      onClearInitialPeer?.();
+    }
+  }, [initialPeerUid, onClearInitialPeer]);
 
   useEffect(() => {
     if (!authReady || !profileReady || !user || !profile) return;
 
-    const dirQuery = query(
-      collection(db, 'directory'),
-      where('isActive', '==', true)
-    );
+    const dirQuery = query(collection(db, 'directory'), where('isActive', '==', true));
 
     const unsubscribe = onSnapshot(
       dirQuery,
@@ -149,6 +277,8 @@ export function MembersMessagesView() {
               : [],
             lastMessageText: String(data.lastMessageText ?? ''),
             lastSenderId: String(data.lastSenderId ?? ''),
+            lastReadBy0At: data.lastReadBy0At instanceof Timestamp ? data.lastReadBy0At : null,
+            lastReadBy1At: data.lastReadBy1At instanceof Timestamp ? data.lastReadBy1At : null,
             updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt : null,
           };
         });
@@ -191,7 +321,11 @@ export function MembersMessagesView() {
           return {
             id: docSnap.id,
             senderId: String(data.senderId ?? ''),
+            messageType: data.messageType === 'voice' ? 'voice' : 'text',
             text: String(data.text ?? ''),
+            audioData: typeof data.audioData === 'string' ? data.audioData : undefined,
+            audioDurationSec:
+              typeof data.audioDurationSec === 'number' ? data.audioDurationSec : undefined,
             createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
           };
         });
@@ -244,6 +378,125 @@ export function MembersMessagesView() {
     ? conversations.find((c) => c.id === activeConversationId) ?? null
     : null;
 
+  // Automatically mark thread as seen when current user is viewing it
+  useEffect(() => {
+    if (!user || !existingConv || !selectedPeerUid) return;
+
+    const myIndex = existingConv.participantIds[0] === user.uid ? 0 : 1;
+    const myReadAt = myIndex === 0 ? existingConv.lastReadBy0At : existingConv.lastReadBy1At;
+    const convUpdatedMs = existingConv.updatedAt?.toMillis() ?? 0;
+    const myReadMs = myReadAt?.toMillis() ?? 0;
+
+    if (existingConv.lastSenderId !== user.uid && (!myReadAt || myReadMs < convUpdatedMs)) {
+      const readField = myIndex === 0 ? 'lastReadBy0At' : 'lastReadBy1At';
+      void updateDoc(doc(db, 'conversations', existingConv.id), {
+        [readField]: serverTimestamp(),
+      }).catch((err) => {
+        console.error('Failed to update read receipt:', err);
+      });
+    }
+  }, [user, existingConv, selectedPeerUid, messages.length]);
+
+  // Determine which outgoing message is the latest one seen by the peer
+  const lastSeenOutgoingId = useMemo(() => {
+    if (!user || !selectedPeer || !existingConv) return null;
+    const peerIndex = existingConv.participantIds[0] === selectedPeer.uid ? 0 : 1;
+    const peerReadAt = peerIndex === 0 ? existingConv.lastReadBy0At : existingConv.lastReadBy1At;
+    if (!peerReadAt) return null;
+
+    const peerReadMs = peerReadAt.toMillis();
+    let candidateId: string | null = null;
+    for (const msg of messages) {
+      if (msg.senderId === user.uid && msg.createdAt && msg.createdAt.toMillis() <= peerReadMs) {
+        candidateId = msg.id;
+      }
+    }
+    return candidateId;
+  }, [user, selectedPeer, existingConv, messages]);
+
+  async function sendChatPayload(opts: {
+    messageType: 'text' | 'voice';
+    text: string;
+    audioData?: string;
+    audioDurationSec?: number;
+  }) {
+    if (!user || !profile || !selectedPeerUid || !activeConversationId) return;
+
+    const pair = getSortedPair(user.uid, selectedPeerUid);
+    const myIndex = pair[0] === user.uid ? 0 : 1;
+    const myReadField = myIndex === 0 ? 'lastReadBy0At' : 'lastReadBy1At';
+    const preview = opts.text.slice(0, SCHEMA_LIMITS.CONVERSATION_PREVIEW_MAX);
+    const convRef = doc(db, 'conversations', activeConversationId);
+    const msgRef = doc(collection(db, 'conversations', activeConversationId, 'messages'));
+    const notifRef = doc(collection(db, 'notifications'));
+
+    const safePhoto =
+      profile.photoURL && profile.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX
+        ? profile.photoURL
+        : undefined;
+
+    const batch = writeBatch(db);
+    if (existingConv) {
+      batch.update(convRef, {
+        lastMessageText: preview,
+        lastSenderId: user.uid,
+        [myReadField]: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(convRef, {
+        participantIds: pair,
+        lastMessageText: preview,
+        lastSenderId: user.uid,
+        [myReadField]: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const msgPayload: Record<string, unknown> = {
+      senderId: user.uid,
+      participantIds: pair,
+      messageType: opts.messageType,
+      text: opts.text,
+      createdAt: serverTimestamp(),
+    };
+    if (opts.audioData) msgPayload.audioData = opts.audioData;
+    if (typeof opts.audioDurationSec === 'number') {
+      msgPayload.audioDurationSec = opts.audioDurationSec;
+    }
+    batch.set(msgRef, msgPayload);
+
+    const notifText =
+      opts.messageType === 'voice'
+        ? `sent you a voice message (${formatClockDuration(opts.audioDurationSec ?? 0)})`
+        : `sent a message: "${preview.slice(0, 140)}"`;
+
+    const notifPayload: Record<string, unknown> = {
+      recipientUid: selectedPeerUid,
+      senderUid: user.uid,
+      senderName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+      senderUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+      type: 'message',
+      text: notifText.slice(0, SCHEMA_LIMITS.NOTIFICATION_TEXT_MAX),
+      targetId: user.uid,
+      isRead: false,
+      createdAt: serverTimestamp(),
+    };
+    if (safePhoto) notifPayload.senderPhotoURL = safePhoto;
+    batch.set(notifRef, notifPayload);
+
+    try {
+      await batch.commit();
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        OperationType.WRITE,
+        `conversations/${activeConversationId}`
+      );
+    }
+  }
+
   async function handleSendMessage(e: FormEvent) {
     e.preventDefault();
     if (!user || !selectedPeerUid || !activeConversationId || sending) return;
@@ -251,47 +504,12 @@ export function MembersMessagesView() {
     const cleanText = messageInput.trim();
     if (!cleanText || cleanText.length > SCHEMA_LIMITS.MESSAGE_MAX) return;
 
-    const pair = getSortedPair(user.uid, selectedPeerUid);
-    const preview = cleanText.slice(0, SCHEMA_LIMITS.CONVERSATION_PREVIEW_MAX);
-    const convRef = doc(db, 'conversations', activeConversationId);
-    const msgRef = doc(collection(db, 'conversations', activeConversationId, 'messages'));
-
+    setVoiceError(null);
     setSending(true);
     setMessageInput('');
 
     try {
-      const batch = writeBatch(db);
-      if (existingConv) {
-        batch.update(convRef, {
-          lastMessageText: preview,
-          lastSenderId: user.uid,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        batch.set(convRef, {
-          participantIds: pair,
-          lastMessageText: preview,
-          lastSenderId: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      batch.set(msgRef, {
-        senderId: user.uid,
-        participantIds: pair,
-        text: cleanText,
-        createdAt: serverTimestamp(),
-      });
-
-      try {
-        await batch.commit();
-      } catch (err) {
-        handleFirestoreError(
-          err,
-          OperationType.WRITE,
-          `conversations/${activeConversationId}`
-        );
-      }
+      await sendChatPayload({ messageType: 'text', text: cleanText });
     } catch (err) {
       setMessageInput(cleanText);
       setBoundaryError(() => {
@@ -300,6 +518,109 @@ export function MembersMessagesView() {
     } finally {
       setSending(false);
     }
+  }
+
+  // Recording timer effect
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => {
+      const secs = Math.floor((Date.now() - recordStartRef.current) / 1000);
+      setRecordSeconds(secs);
+      if (secs >= 45) {
+        mediaRecorderRef.current?.stop();
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [recording]);
+
+  // Stop active recording when leaving thread/unmounting
+  useEffect(() => {
+    return () => {
+      cancelRecordingRef.current = true;
+      mediaRecorderRef.current?.stop();
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  async function startVoiceRecording() {
+    setVoiceError(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('Voice recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      chunksRef.current = [];
+      cancelRecordingRef.current = false;
+
+      const mimeType = pickSupportedAudioMimeType();
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: 16000,
+      });
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        setRecording(false);
+
+        if (cancelRecordingRef.current) {
+          chunksRef.current = [];
+          return;
+        }
+
+        const durationSec = Math.max(
+          1,
+          Math.min(SCHEMA_LIMITS.VOICE_DURATION_MAX, Math.round((Date.now() - recordStartRef.current) / 1000))
+        );
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        chunksRef.current = [];
+        if (blob.size < 100) return;
+
+        void (async () => {
+          setSending(true);
+          try {
+            const audioData = await blobToVoiceDataUrl(blob);
+            await sendChatPayload({
+              messageType: 'voice',
+              text: `Voice message (${formatClockDuration(durationSec)})`,
+              audioData,
+              audioDurationSec: durationSec,
+            });
+          } catch (err) {
+            setVoiceError(
+              err instanceof Error ? err.message : 'Unable to send voice message.'
+            );
+          } finally {
+            setSending(false);
+          }
+        })();
+      };
+
+      mediaRecorderRef.current = recorder;
+      recordStartRef.current = Date.now();
+      setRecordSeconds(0);
+      setRecording(true);
+      recorder.start(250);
+    } catch {
+      setVoiceError('Microphone access was denied. Allow microphone permission to send voice messages.');
+    }
+  }
+
+  function stopAndSendVoice() {
+    cancelRecordingRef.current = false;
+    mediaRecorderRef.current?.stop();
+  }
+
+  function cancelVoiceRecording() {
+    cancelRecordingRef.current = true;
+    mediaRecorderRef.current?.stop();
   }
 
   return (
@@ -372,45 +693,59 @@ export function MembersMessagesView() {
               searchableMembers.map((member) => {
                 const isSelected = selectedPeerUid === member.uid;
                 return (
-                  <button
+                  <div
                     key={member.uid}
-                    type="button"
-                    onClick={() => setSelectedPeerUid(member.uid)}
-                    className={`w-full text-left px-4 py-3.5 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
+                    className={`px-4 py-3.5 flex items-start gap-3 transition-colors hover:bg-slate-50 ${
                       isSelected ? 'bg-slate-100/80' : ''
                     }`}
                   >
-                    {member.photoURL ? (
-                      <img
-                        src={member.photoURL}
-                        alt={member.fullName}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
-                        {member.fullName.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
-                          {member.fullName}
-                        </span>
-                        <MemberBadges
-                          isActive={member.isActive}
-                          emailVerified={member.emailVerified}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPeerUid(member.uid)}
+                      className="flex items-start gap-3 min-w-0 flex-1 text-left"
+                    >
+                      {member.photoURL ? (
+                        <img
+                          src={member.photoURL}
+                          alt={member.fullName}
+                          referrerPolicy="no-referrer"
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
                         />
-                      </div>
-                      <p className="text-xs font-mono text-slate-500 truncate">
-                        @{member.username}
-                      </p>
-                      {member.bio && (
-                        <p className="text-xs text-slate-600 mt-1 line-clamp-1">{member.bio}</p>
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
+                          {member.fullName.charAt(0).toUpperCase()}
+                        </div>
                       )}
-                    </div>
-                  </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-semibold text-slate-900 truncate">
+                            {member.fullName}
+                          </span>
+                          <MemberBadges
+                            isActive={member.isActive}
+                            emailVerified={member.emailVerified}
+                          />
+                        </div>
+                        <p className="text-xs font-mono text-slate-500 truncate">
+                          @{member.username}
+                        </p>
+                        {member.bio && (
+                          <p className="text-xs text-slate-600 mt-1 line-clamp-1">{member.bio}</p>
+                        )}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onViewProfile(member.uid)}
+                      aria-label={`View ${member.fullName}'s profile`}
+                      title="View profile"
+                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 shrink-0"
+                    >
+                      <User className="w-4 h-4" />
+                    </button>
+                  </div>
                 );
               })
             )
@@ -427,6 +762,13 @@ export function MembersMessagesView() {
               if (!peerId) return null;
               const peer = memberMap.get(peerId);
               const isSelected = selectedPeerUid === peerId;
+
+              const myIndex = conv.participantIds[0] === user?.uid ? 0 : 1;
+              const myReadAt = myIndex === 0 ? conv.lastReadBy0At : conv.lastReadBy1At;
+              const isUnread =
+                conv.lastSenderId !== user?.uid &&
+                (!myReadAt ||
+                  (conv.updatedAt != null && myReadAt.toMillis() < conv.updatedAt.toMillis()));
 
               return (
                 <button
@@ -453,7 +795,11 @@ export function MembersMessagesView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
+                        <span
+                          className={`text-sm truncate ${
+                            isUnread ? 'font-bold text-slate-950' : 'font-semibold text-slate-900'
+                          }`}
+                        >
                           {peer?.fullName || `@${peerId.slice(0, 8)}`}
                         </span>
                         {peer && (
@@ -467,7 +813,11 @@ export function MembersMessagesView() {
                         {formatMessageTime(conv.updatedAt)}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1 truncate">
+                    <p
+                      className={`text-xs mt-1 truncate ${
+                        isUnread ? 'font-semibold text-slate-900' : 'text-slate-600'
+                      }`}
+                    >
                       {conv.lastSenderId === user?.uid ? 'You: ' : ''}
                       {conv.lastMessageText}
                     </p>
@@ -494,84 +844,100 @@ export function MembersMessagesView() {
               Select a member to message
             </h2>
             <p className="text-sm text-slate-500 max-w-xs mt-1 leading-relaxed">
-              Search active MirBook profiles by username or name to view their profile and chat in
+              Search active MirBook profiles by username or name to send text or voice messages in
               real time.
             </p>
           </div>
         ) : (
           <>
             {/* Thread Header */}
-            <div className="p-4 border-b border-slate-200 flex items-start gap-3">
+            <div className="p-4 border-b border-slate-200 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPeerUid(null)}
+                  aria-label="Back to member list"
+                  className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 shrink-0"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onViewProfile(selectedPeer.uid)}
+                  className="shrink-0"
+                  aria-label={`View ${selectedPeer.fullName}'s profile`}
+                >
+                  {selectedPeer.photoURL ? (
+                    <img
+                      src={selectedPeer.photoURL}
+                      alt={selectedPeer.fullName}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold">
+                      {selectedPeer.fullName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => onViewProfile(selectedPeer.uid)}
+                      className="text-sm font-semibold text-slate-900 hover:underline truncate"
+                    >
+                      {selectedPeer.fullName}
+                    </button>
+                    <MemberBadges
+                      isActive={selectedPeer.isActive}
+                      emailVerified={selectedPeer.emailVerified}
+                      size="md"
+                      showLabels
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
+                    <span className="font-mono">@{selectedPeer.username}</span>
+                    {selectedPeer.location && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3" />
+                          <span>{selectedPeer.location}</span>
+                        </span>
+                      </>
+                    )}
+                    {selectedPeer.website && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <a
+                          href={
+                            selectedPeer.website.startsWith('http')
+                              ? selectedPeer.website
+                              : `https://${selectedPeer.website}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-indigo-600 hover:underline truncate max-w-[180px]"
+                        >
+                          <Globe className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{selectedPeer.website}</span>
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setSelectedPeerUid(null)}
-                aria-label="Back to member list"
-                className="lg:hidden min-h-[44px] min-w-[44px] -ml-2 inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 shrink-0"
+                onClick={() => onViewProfile(selectedPeer.uid)}
+                className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               >
-                <ArrowLeft className="w-5 h-5" />
+                View Profile
               </button>
-
-              {selectedPeer.photoURL ? (
-                <img
-                  src={selectedPeer.photoURL}
-                  alt={selectedPeer.fullName}
-                  referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-sm font-semibold shrink-0">
-                  {selectedPeer.fullName.charAt(0).toUpperCase()}
-                </div>
-              )}
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm font-semibold text-slate-900 truncate">
-                    {selectedPeer.fullName}
-                  </h2>
-                  <MemberBadges
-                    isActive={selectedPeer.isActive}
-                    emailVerified={selectedPeer.emailVerified}
-                    size="md"
-                    showLabels
-                  />
-                </div>
-                <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
-                  <span className="font-mono">@{selectedPeer.username}</span>
-                  {selectedPeer.location && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3 h-3" />
-                        <span>{selectedPeer.location}</span>
-                      </span>
-                    </>
-                  )}
-                  {selectedPeer.website && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <a
-                        href={
-                          selectedPeer.website.startsWith('http')
-                            ? selectedPeer.website
-                            : `https://${selectedPeer.website}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-indigo-600 hover:underline truncate max-w-[180px]"
-                      >
-                        <Globe className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{selectedPeer.website}</span>
-                      </a>
-                    </>
-                  )}
-                </div>
-                {selectedPeer.bio && (
-                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
-                    {selectedPeer.bio}
-                  </p>
-                )}
-              </div>
             </div>
 
             {/* Messages Feed */}
@@ -582,34 +948,64 @@ export function MembersMessagesView() {
                 </div>
               ) : messages.length === 0 ? (
                 <div className="text-xs text-slate-500 text-center py-10">
-                  No messages yet. Say hello to {selectedPeer.fullName}.
+                  No messages yet. Say hello or send a voice message to {selectedPeer.fullName}.
                 </div>
               ) : (
                 messages.map((msg) => {
                   const isMine = msg.senderId === user?.uid;
+                  const showSeenAvatar = isMine && lastSeenOutgoingId === msg.id;
+
                   return (
-                    <div
-                      key={msg.id}
-                      className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
-                    >
-                      <div
-                        className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
-                          isMine
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white border border-slate-200 text-slate-900'
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap break-words leading-relaxed">
-                          {msg.text}
-                        </p>
-                        <p
-                          className={`text-[10px] font-mono tabular-nums mt-1 ${
-                            isMine ? 'text-slate-300' : 'text-slate-400'
+                    <div key={msg.id} className="space-y-1">
+                      <div className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                        <div
+                          className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm ${
+                            isMine
+                              ? 'bg-slate-900 text-white'
+                              : 'bg-white border border-slate-200 text-slate-900'
                           }`}
                         >
-                          {formatMessageTime(msg.createdAt)}
-                        </p>
+                          {msg.messageType === 'voice' && msg.audioData ? (
+                            <VoiceMessagePlayer
+                              audioData={msg.audioData}
+                              durationSec={msg.audioDurationSec ?? 0}
+                              isMine={isMine}
+                            />
+                          ) : (
+                            <p className="whitespace-pre-wrap break-words leading-relaxed">
+                              {msg.text}
+                            </p>
+                          )}
+                          <p
+                            className={`text-[10px] font-mono tabular-nums mt-1 ${
+                              isMine ? 'text-slate-300' : 'text-slate-400'
+                            }`}
+                          >
+                            {formatMessageTime(msg.createdAt)}
+                          </p>
+                        </div>
                       </div>
+
+                      {showSeenAvatar && (
+                        <div
+                          className="flex items-center justify-end gap-1.5 pr-1"
+                          title={`Seen by ${selectedPeer.fullName}`}
+                        >
+                          <span className="text-[10px] text-slate-400">Seen</span>
+                          {selectedPeer.photoURL ? (
+                            <img
+                              src={selectedPeer.photoURL}
+                              alt={`Seen by ${selectedPeer.fullName}`}
+                              referrerPolicy="no-referrer"
+                              className="w-4 h-4 rounded-full object-cover border border-slate-200"
+                            />
+                          ) : (
+                            <div className="w-4 h-4 rounded-full bg-slate-700 text-white text-[9px] font-semibold flex items-center justify-center">
+                              {selectedPeer.fullName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })
@@ -617,30 +1013,78 @@ export function MembersMessagesView() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Message Input */}
-            <form
-              onSubmit={(e) => void handleSendMessage(e)}
-              className="p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2.5"
-            >
-              <input
-                type="text"
-                maxLength={SCHEMA_LIMITS.MESSAGE_MAX}
-                value={messageInput}
-                onChange={(e) => setMessageInput(e.target.value)}
-                placeholder={`Message @${selectedPeer.username}...`}
-                aria-label="Message text"
-                className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
-              />
-              <button
-                type="submit"
-                disabled={sending || !messageInput.trim()}
-                aria-label="Send message"
-                className="min-h-[44px] min-w-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+            {voiceError && (
+              <p role="alert" className="px-4 py-2 text-xs text-red-600 bg-red-50 border-t border-red-100">
+                {voiceError}
+              </p>
+            )}
+
+            {/* Message Input / Voice Recorder Bar */}
+            {recording ? (
+              <div className="p-3 sm:p-4 border-t border-slate-200 bg-rose-50/70 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-sm font-medium text-rose-700">
+                  <Mic className="w-4 h-4" />
+                  <span>Recording voice</span>
+                  <span className="font-mono tabular-nums text-xs">
+                    {formatClockDuration(recordSeconds)} / 0:45
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={cancelVoiceRecording}
+                    aria-label="Cancel voice recording"
+                    className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 inline-flex items-center gap-1"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopAndSendVoice}
+                    className="min-h-[40px] px-4 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 inline-flex items-center gap-1.5"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                    <span>Send Voice</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => void handleSendMessage(e)}
+                className="p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2"
               >
-                <Send className="w-4 h-4" />
-                <span className="hidden sm:inline">Send</span>
-              </button>
-            </form>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => void startVoiceRecording()}
+                  aria-label="Record voice message"
+                  title="Record voice message"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 transition-colors shrink-0"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+                <input
+                  type="text"
+                  maxLength={SCHEMA_LIMITS.MESSAGE_MAX}
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  placeholder={`Message @${selectedPeer.username}...`}
+                  aria-label="Message text"
+                  className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !messageInput.trim()}
+                  aria-label="Send message"
+                  className="min-h-[44px] min-w-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                  <span className="hidden sm:inline">Send</span>
+                </button>
+              </form>
+            )}
           </>
         )}
       </div>
