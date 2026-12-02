@@ -29,7 +29,7 @@ import {
 import { compressPostImage } from '../utils/imageUpload';
 import { MemberBadges } from './MemberBadges';
 
-interface PostItem {
+export interface PostItem {
   id: string;
   authorUid: string;
   authorName: string;
@@ -71,14 +71,14 @@ function formatRelativeTime(ts: Timestamp | null): string {
   );
 }
 
-interface PostCardProps {
+export interface PostCardProps {
   post: PostItem;
   currentUid: string;
   isSuperAdmin: boolean;
   onViewProfile: (uid: string) => void;
 }
 
-function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: PostCardProps) {
+export function PostCard({ post, currentUid, isSuperAdmin, onViewProfile }: PostCardProps) {
   const { profile } = useAuth();
   const [hasLiked, setHasLiked] = useState(false);
   const [likeBusy, setLikeBusy] = useState(false);

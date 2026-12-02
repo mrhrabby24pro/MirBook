@@ -49,6 +49,7 @@ export interface UserProfile {
   authProvider: 'password' | 'google';
   emailVerified: boolean;
   photoURL?: string;
+  coverURL?: string;
   bio?: string;
   phone?: string;
   location?: string;
@@ -73,6 +74,7 @@ export interface ProfileEditPayload {
   location: string;
   website: string;
   photoURL?: string | null;
+  coverURL?: string | null;
 }
 
 interface AuthContextValue {
@@ -271,6 +273,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (typeof existingData.photoURL === 'string' && existingData.photoURL) {
               dirPayload.photoURL = existingData.photoURL.slice(0, SCHEMA_LIMITS.PHOTO_URL_MAX);
             }
+            if (typeof existingData.coverURL === 'string' && existingData.coverURL) {
+              dirPayload.coverURL = existingData.coverURL.slice(0, SCHEMA_LIMITS.COVER_URL_MAX);
+            }
             if (typeof existingData.bio === 'string' && existingData.bio) {
               dirPayload.bio = existingData.bio.slice(0, SCHEMA_LIMITS.BIO_MAX);
             }
@@ -314,6 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               authProvider: data.authProvider === 'google' ? 'google' : 'password',
               emailVerified: Boolean(data.emailVerified ?? user.emailVerified),
               photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+              coverURL: typeof data.coverURL === 'string' ? data.coverURL : undefined,
               bio: typeof data.bio === 'string' ? data.bio : undefined,
               phone: typeof data.phone === 'string' ? data.phone : undefined,
               location: typeof data.location === 'string' ? data.location : undefined,
@@ -548,6 +554,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ) {
       throw new Error('Profile image is too large.');
     }
+    if (
+      typeof payload.coverURL === 'string' &&
+      payload.coverURL.length > SCHEMA_LIMITS.COVER_URL_MAX
+    ) {
+      throw new Error('Cover image is too large.');
+    }
 
     const userDocPath = `users/${user.uid}`;
     const userRef = doc(db, 'users', user.uid);
@@ -579,6 +591,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else if (typeof payload.photoURL === 'string') {
       userUpdate.photoURL = payload.photoURL;
       dirUpdate.photoURL = payload.photoURL;
+    }
+
+    if (payload.coverURL === null) {
+      userUpdate.coverURL = deleteField();
+      dirUpdate.coverURL = deleteField();
+    } else if (typeof payload.coverURL === 'string') {
+      userUpdate.coverURL = payload.coverURL;
+      dirUpdate.coverURL = payload.coverURL;
     }
 
     try {

@@ -47,6 +47,10 @@
           "type": "string",
           "maxLength": 80000
         },
+        "coverURL": {
+          "type": "string",
+          "maxLength": 180000
+        },
         "bio": {
           "type": "string",
           "maxLength": 300
@@ -128,6 +132,10 @@
         "photoURL": {
           "type": "string",
           "maxLength": 80000
+        },
+        "coverURL": {
+          "type": "string",
+          "maxLength": 180000
         },
         "bio": {
           "type": "string",
@@ -535,6 +543,54 @@
         }
       },
       "required": ["ownerId", "title", "notes", "status", "createdAt", "updatedAt"]
+    },
+    "AudioCall": {
+      "title": "AudioCall",
+      "description": "WebRTC audio call signaling session between two active MirBook members.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string", "maxLength": 128 },
+        "callerName": { "type": "string", "maxLength": 120 },
+        "callerUsername": { "type": "string", "maxLength": 32 },
+        "callerPhotoURL": { "type": "string", "maxLength": 80000 },
+        "calleeUid": { "type": "string", "maxLength": 128 },
+        "calleeName": { "type": "string", "maxLength": 120 },
+        "calleeUsername": { "type": "string", "maxLength": 32 },
+        "calleePhotoURL": { "type": "string", "maxLength": 80000 },
+        "participantIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["ringing", "active", "ended", "declined", "missed"] },
+        "offer": { "type": "object" },
+        "answer": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "callerUid",
+        "callerName",
+        "callerUsername",
+        "calleeUid",
+        "calleeName",
+        "calleeUsername",
+        "participantIds",
+        "status",
+        "offer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IceCandidate": {
+      "title": "IceCandidate",
+      "description": "WebRTC ICE candidate for establishing peer-to-peer audio.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "candidate": { "type": "string", "maxLength": 2000 },
+        "sdpMid": { "type": "string", "maxLength": 64 },
+        "sdpMLineIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "participantIds", "candidate", "createdAt"]
     }
   },
   "firestore": {
@@ -577,6 +633,18 @@
     "/profileVisits/{visitId}": {
       "schema": { "$ref": "#/entities/ProfileVisit" },
       "description": "Profile visit logs tracking visitor identity and dwell duration."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/AudioCall" },
+      "description": "WebRTC audio call signaling sessions."
+    },
+    "/calls/{callId}/callerCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "Caller ICE candidates."
+    },
+    "/calls/{callId}/calleeCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "Callee ICE candidates."
     }
   }
 }

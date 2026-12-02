@@ -20,13 +20,13 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { AccountView } from './components/AccountView';
+import { AudioCallOverlay } from './components/AudioCallOverlay';
 import { AuthView } from './components/AuthView';
 import { DatabaseView } from './components/DatabaseView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { FacebookProfileView } from './components/FacebookProfileView';
 import { FeedView } from './components/FeedView';
 import { MemberBadges } from './components/MemberBadges';
-import { MemberProfileModal } from './components/MemberProfileModal';
 import { MembersMessagesView } from './components/MembersMessagesView';
 import { MirBookLogo } from './components/MirBookLogo';
 import { type NotificationItem, NotificationsView } from './components/NotificationsView';
@@ -35,11 +35,13 @@ import { PendingApprovalView } from './components/PendingApprovalView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { type AppSection } from './components/WorkspaceView';
+import { AudioCallProvider, useAudioCall } from './contexts/AudioCallContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
 
 function AppShell() {
   const { user, profile, authReady, profileReady, isSuperAdmin, signOut } = useAuth();
+  const { startAudioCall } = useAudioCall();
   const [activeSection, setActiveSection] = useState<AppSection>('feed');
   const [createSignal, setCreateSignal] = useState(0);
   const [adminSelectedUid, setAdminSelectedUid] = useState<string | undefined>(undefined);
@@ -205,24 +207,33 @@ function AppShell() {
           { id: 'account', label: 'Profile', shortLabel: 'Profile', icon: User },
         ];
 
-  const sectionTitle =
-    activeSection === 'notifications'
+  const sectionTitle = viewingProfileUid
+    ? 'Member Profile'
+    : activeSection === 'notifications'
       ? 'Notifications'
       : navItems.find((item) => item.id === activeSection)?.label ?? 'Feed';
 
+  const handleSelectSection = (section: AppSection) => {
+    setViewingProfileUid(null);
+    setActiveSection(section);
+  };
+
   const handleHeaderAction = () => {
     if (!isSuperAdmin) return;
+    setViewingProfileUid(null);
     setActiveSection('database');
     setCreateSignal((prev) => prev + 1);
   };
 
   const handleOpenUserDatabase = (targetUid: string) => {
     if (!isSuperAdmin) return;
+    setViewingProfileUid(null);
     setAdminSelectedUid(targetUid);
     setActiveSection('database');
   };
 
   const handleOpenChat = (peerUid: string) => {
+    setViewingProfileUid(null);
     setChatPeerUid(peerUid);
     setActiveSection('messages');
   };
@@ -260,12 +271,12 @@ function AppShell() {
         <nav aria-label="Primary" className="flex-1 p-3 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeSection === item.id;
+            const isActive = !viewingProfileUid && activeSection === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => handleSelectSection(item.id)}
                 className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center justify-between gap-3 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 ${
                   isActive
                     ? 'bg-slate-900 text-white'
@@ -355,10 +366,10 @@ function AppShell() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveSection('notifications')}
+              onClick={() => handleSelectSection('notifications')}
               aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
               className={`relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border transition-colors ${
-                activeSection === 'notifications'
+                !viewingProfileUid && activeSection === 'notifications'
                   ? 'bg-slate-900 text-white border-slate-900'
                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
@@ -426,37 +437,74 @@ function AppShell() {
 
         {/* Content Canvas */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-10">
-          {activeSection === 'admin' && isSuperAdmin && (
-            <SuperAdminDashboard onOpenUserDatabase={handleOpenUserDatabase} />
-          )}
-          {activeSection === 'feed' && (
-            <FeedView onViewProfile={(uid) => setViewingProfileUid(uid)} />
-          )}
-          {activeSection === 'messages' && (
-            <MembersMessagesView
-              initialPeerUid={chatPeerUid}
-              onClearInitialPeer={() => setChatPeerUid(null)}
-              onViewProfile={(uid) => setViewingProfileUid(uid)}
+          {viewingProfileUid ? (
+            <FacebookProfileView
+              targetUid={viewingProfileUid}
+              onBack={() => setViewingProfileUid(null)}
+              onViewProfile={(uid) =>
+                setViewingProfileUid(uid === user.uid ? null : uid)
+              }
+              onMessageMember={handleOpenChat}
+              onStartAudioCall={(peer) => void startAudioCall(peer)}
             />
-          )}
-          {activeSection === 'notifications' && (
-            <NotificationsView
-              notifications={notifications}
-              loading={notificationsLoading}
-              onOpenChat={handleOpenChat}
-              onViewProfile={(uid) => setViewingProfileUid(uid)}
-              onOpenFeed={() => setActiveSection('feed')}
-            />
-          )}
-          {activeSection === 'database' && isSuperAdmin && (
-            <DatabaseView
-              openCreateSignal={createSignal}
-              selectedOwnerId={adminSelectedUid}
-              onSelectOwnerId={setAdminSelectedUid}
-            />
-          )}
-          {activeSection === 'account' && (
-            <AccountView onViewProfile={(uid) => setViewingProfileUid(uid)} />
+          ) : (
+            <>
+              {activeSection === 'admin' && isSuperAdmin && (
+                <SuperAdminDashboard onOpenUserDatabase={handleOpenUserDatabase} />
+              )}
+              {activeSection === 'feed' && (
+                <FeedView
+                  onViewProfile={(uid) =>
+                    uid === user.uid
+                      ? handleSelectSection('account')
+                      : setViewingProfileUid(uid)
+                  }
+                />
+              )}
+              {activeSection === 'messages' && (
+                <MembersMessagesView
+                  initialPeerUid={chatPeerUid}
+                  onClearInitialPeer={() => setChatPeerUid(null)}
+                  onViewProfile={(uid) =>
+                    uid === user.uid
+                      ? handleSelectSection('account')
+                      : setViewingProfileUid(uid)
+                  }
+                />
+              )}
+              {activeSection === 'notifications' && (
+                <NotificationsView
+                  notifications={notifications}
+                  loading={notificationsLoading}
+                  onOpenChat={handleOpenChat}
+                  onViewProfile={(uid) =>
+                    uid === user.uid
+                      ? handleSelectSection('account')
+                      : setViewingProfileUid(uid)
+                  }
+                  onOpenFeed={() => handleSelectSection('feed')}
+                />
+              )}
+              {activeSection === 'database' && isSuperAdmin && (
+                <DatabaseView
+                  openCreateSignal={createSignal}
+                  selectedOwnerId={adminSelectedUid}
+                  onSelectOwnerId={setAdminSelectedUid}
+                />
+              )}
+              {activeSection === 'account' && (
+                <FacebookProfileView
+                  targetUid={user.uid}
+                  onViewProfile={(uid) =>
+                    uid === user.uid
+                      ? handleSelectSection('account')
+                      : setViewingProfileUid(uid)
+                  }
+                  onMessageMember={handleOpenChat}
+                  onStartAudioCall={(peer) => void startAudioCall(peer)}
+                />
+              )}
+            </>
           )}
         </main>
       </div>
@@ -473,12 +521,12 @@ function AppShell() {
         >
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeSection === item.id;
+            const isActive = !viewingProfileUid && activeSection === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveSection(item.id)}
+                onClick={() => handleSelectSection(item.id)}
                 className={`relative min-h-[44px] h-full flex flex-col items-center justify-center gap-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 ${
                   isActive ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-900'
                 }`}
@@ -500,11 +548,7 @@ function AppShell() {
         </div>
       </nav>
 
-      <MemberProfileModal
-        memberUid={viewingProfileUid}
-        onClose={() => setViewingProfileUid(null)}
-        onMessageMember={handleOpenChat}
-      />
+      <AudioCallOverlay />
     </div>
   );
 }
@@ -513,7 +557,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppShell />
+        <AudioCallProvider>
+          <AppShell />
+        </AudioCallProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

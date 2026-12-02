@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Mic,
   Pause,
+  Phone,
   Play,
   Search,
   Send,
@@ -25,6 +26,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useAudioCall } from '../contexts/AudioCallContext';
 import { useAuth } from '../contexts/AuthContext';
 import {
   db,
@@ -186,6 +188,7 @@ export function MembersMessagesView({
   onViewProfile,
 }: MembersMessagesViewProps) {
   const { user, profile, authReady, profileReady } = useAuth();
+  const { startAudioCall } = useAudioCall();
   const [members, setMembers] = useState<DirectoryMember[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -736,15 +739,33 @@ export function MembersMessagesView({
                       </div>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onViewProfile(member.uid)}
-                      aria-label={`View ${member.fullName}'s profile`}
-                      title="View profile"
-                      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 shrink-0"
-                    >
-                      <User className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void startAudioCall({
+                            uid: member.uid,
+                            fullName: member.fullName,
+                            username: member.username,
+                            photoURL: member.photoURL,
+                          })
+                        }
+                        aria-label={`Audio call ${member.fullName}`}
+                        title="Audio call"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                      >
+                        <Phone className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onViewProfile(member.uid)}
+                        aria-label={`View ${member.fullName}'s profile`}
+                        title="View profile"
+                        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60"
+                      >
+                        <User className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 );
               })
@@ -931,13 +952,32 @@ export function MembersMessagesView({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onViewProfile(selectedPeer.uid)}
-                className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-              >
-                View Profile
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void startAudioCall({
+                      uid: selectedPeer.uid,
+                      fullName: selectedPeer.fullName,
+                      username: selectedPeer.username,
+                      photoURL: selectedPeer.photoURL,
+                    })
+                  }
+                  aria-label={`Audio call ${selectedPeer.fullName}`}
+                  title="Audio call"
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Phone className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Call</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onViewProfile(selectedPeer.uid)}
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                >
+                  View Profile
+                </button>
+              </div>
             </div>
 
             {/* Messages Feed */}

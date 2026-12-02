@@ -37,6 +37,8 @@ export const SCHEMA_LIMITS = {
   VOICE_DATA_MAX: 160000,
   VOICE_DURATION_MAX: 60,
   NOTIFICATION_TEXT_MAX: 300,
+  COVER_URL_MAX: 180000,
+  CALL_SDP_MAX: 20000,
 } as const;
 
 export enum OperationType {

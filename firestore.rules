@@ -72,6 +72,7 @@ service cloud.firestore {
           'authProvider',
           'emailVerified',
           'photoURL',
+          'coverURL',
           'bio',
           'phone',
           'location',
@@ -101,6 +102,7 @@ service cloud.firestore {
         && data.authProvider in ['password', 'google']
         && data.emailVerified is bool
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() <= 180000))
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && (!('location' in data) || (data.location is string && data.location.size() <= 80))
@@ -129,6 +131,7 @@ service cloud.firestore {
           'isActive',
           'emailVerified',
           'photoURL',
+          'coverURL',
           'bio',
           'location',
           'website',
@@ -148,6 +151,7 @@ service cloud.firestore {
         && data.isActive is bool
         && data.emailVerified is bool
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() <= 180000))
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && (!('location' in data) || (data.location is string && data.location.size() <= 80))
         && (!('website' in data) || (data.website is string && data.website.size() <= 200))
@@ -455,6 +459,7 @@ service cloud.firestore {
               'updatedAt',
               'fullName',
               'photoURL',
+              'coverURL',
               'bio',
               'phone',
               'location',
@@ -475,6 +480,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'photoURL',
+              'coverURL',
               'bio',
               'phone',
               'location',
@@ -565,6 +571,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'photoURL',
+              'coverURL',
               'bio',
               'location',
               'website',
@@ -875,6 +882,190 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && isValidId(visitId)
         && (isAdmin() || existing().profileUid == request.auth.uid);
+    }
+
+    function isValidSdpPayload(sdp) {
+      return sdp is map
+        && sdp.keys().hasAll(['type', 'sdp'])
+        && sdp.keys().hasOnly(['type', 'sdp'])
+        && sdp.type is string
+        && sdp.type in ['offer', 'answer']
+        && sdp.sdp is string
+        && sdp.sdp.size() >= 10
+        && sdp.sdp.size() <= 20000;
+    }
+
+    function isValidAudioCall(data) {
+      return data.keys().hasAll([
+          'callerUid',
+          'callerName',
+          'callerUsername',
+          'calleeUid',
+          'calleeName',
+          'calleeUsername',
+          'participantIds',
+          'status',
+          'offer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'callerUid',
+          'callerName',
+          'callerUsername',
+          'callerPhotoURL',
+          'calleeUid',
+          'calleeName',
+          'calleeUsername',
+          'calleePhotoURL',
+          'participantIds',
+          'status',
+          'offer',
+          'answer',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.callerUid)
+        && isValidId(data.calleeUid)
+        && data.callerUid != data.calleeUid
+        && data.callerName is string
+        && data.callerName.size() >= 1
+        && data.callerName.size() <= 120
+        && data.callerUsername is string
+        && data.callerUsername.size() >= 3
+        && data.callerUsername.size() <= 32
+        && data.callerUsername.matches('^[a-zA-Z0-9_.-]+$')
+        && (!('callerPhotoURL' in data) || (data.callerPhotoURL is string && data.callerPhotoURL.size() <= 80000))
+        && data.calleeName is string
+        && data.calleeName.size() >= 1
+        && data.calleeName.size() <= 120
+        && data.calleeUsername is string
+        && data.calleeUsername.size() >= 3
+        && data.calleeUsername.size() <= 32
+        && data.calleeUsername.matches('^[a-zA-Z0-9_.-]+$')
+        && (!('calleePhotoURL' in data) || (data.calleePhotoURL is string && data.calleePhotoURL.size() <= 80000))
+        && isValidParticipantPair(data.participantIds)
+        && data.callerUid in data.participantIds
+        && data.calleeUid in data.participantIds
+        && data.status is string
+        && data.status in ['ringing', 'active', 'ended', 'declined', 'missed']
+        && isValidSdpPayload(data.offer)
+        && data.offer.type == 'offer'
+        && (!('answer' in data) || (isValidSdpPayload(data.answer) && data.answer.type == 'answer'))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.keys().hasAll(['senderUid', 'participantIds', 'candidate', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'participantIds', 'candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && isValidId(data.senderUid)
+        && isValidParticipantPair(data.participantIds)
+        && data.senderUid in data.participantIds
+        && data.candidate is string
+        && data.candidate.size() >= 1
+        && data.candidate.size() <= 2000
+        && (!('sdpMid' in data) || (data.sdpMid is string && data.sdpMid.size() <= 64))
+        && (!('sdpMLineIndex' in data) || (data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 32))
+        && data.createdAt is timestamp;
+    }
+
+    match /calls/{callId} {
+      allow get: if isSignedIn()
+        && isValidId(callId)
+        && (isAdmin() || request.auth.uid in existing().participantIds);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || request.auth.uid in resource.data.participantIds);
+
+      allow create: if isSignedIn()
+        && isValidId(callId)
+        && isValidAudioCall(incoming())
+        && isActiveUser(request.auth.uid)
+        && incoming().callerUid == request.auth.uid
+        && isActiveUser(incoming().calleeUid)
+        && incoming().status == 'ringing'
+        && !('answer' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(callId)
+        && isValidAudioCall(incoming())
+        && request.auth.uid in existing().participantIds
+        && isActiveUser(request.auth.uid)
+        && incoming().callerUid == existing().callerUid
+        && incoming().calleeUid == existing().calleeUid
+        && incoming().participantIds == existing().participantIds
+        && incoming().offer == existing().offer
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answer', 'updatedAt'])
+        && (!('answer' in incoming().diff(existing()).affectedKeys()) || request.auth.uid == existing().calleeUid);
+
+      allow delete: if isAdmin() && isValidId(callId);
+
+      match /callerCandidates/{candId} {
+        allow get: if isSignedIn()
+          && isValidId(callId)
+          && isValidId(candId)
+          && (
+            isAdmin()
+            || (
+              exists(/databases/$(database)/documents/calls/$(callId))
+              && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participantIds
+            )
+          );
+
+        allow list: if isSignedIn()
+          && isValidId(callId)
+          && (isAdmin() || request.auth.uid in resource.data.participantIds);
+
+        allow create: if isSignedIn()
+          && isValidId(callId)
+          && isValidId(candId)
+          && isValidIceCandidate(incoming())
+          && isActiveUser(request.auth.uid)
+          && incoming().senderUid == request.auth.uid
+          && exists(/databases/$(database)/documents/calls/$(callId))
+          && get(/databases/$(database)/documents/calls/$(callId)).data.callerUid == request.auth.uid
+          && get(/databases/$(database)/documents/calls/$(callId)).data.participantIds == incoming().participantIds
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(callId) && isValidId(candId);
+      }
+
+      match /calleeCandidates/{candId} {
+        allow get: if isSignedIn()
+          && isValidId(callId)
+          && isValidId(candId)
+          && (
+            isAdmin()
+            || (
+              exists(/databases/$(database)/documents/calls/$(callId))
+              && request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participantIds
+            )
+          );
+
+        allow list: if isSignedIn()
+          && isValidId(callId)
+          && (isAdmin() || request.auth.uid in resource.data.participantIds);
+
+        allow create: if isSignedIn()
+          && isValidId(callId)
+          && isValidId(candId)
+          && isValidIceCandidate(incoming())
+          && isActiveUser(request.auth.uid)
+          && incoming().senderUid == request.auth.uid
+          && exists(/databases/$(database)/documents/calls/$(callId))
+          && get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid == request.auth.uid
+          && get(/databases/$(database)/documents/calls/$(callId)).data.participantIds == incoming().participantIds
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(callId) && isValidId(candId);
+      }
     }
   }
 }

@@ -1,0 +1,1443 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Camera,
+  Check,
+  Clock,
+  Eye,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  Info,
+  LogOut,
+  MailCheck,
+  MapPin,
+  MessageSquare,
+  Pencil,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  db,
+  handleFirestoreError,
+  OperationType,
+  SCHEMA_LIMITS,
+} from '../lib/firebase';
+import { formatClockDuration, formatDuration } from '../utils/audioRecorder';
+import { compressAvatarImage, compressCoverImage } from '../utils/imageUpload';
+import { PostCard, type PostItem } from './FeedView';
+import { MemberBadges } from './MemberBadges';
+import { PWAInstallButton } from './PWAInstallButton';
+
+export interface CallPeerInfo {
+  uid: string;
+  fullName: string;
+  username: string;
+  photoURL?: string;
+}
+
+type ProfileTab = 'posts' | 'photos' | 'about' | 'visitors';
+
+interface DirectoryProfileData {
+  uid: string;
+  username: string;
+  fullName: string;
+  role: 'user' | 'super_admin';
+  isActive: boolean;
+  emailVerified: boolean;
+  photoURL?: string;
+  coverURL?: string;
+  bio?: string;
+  location?: string;
+  website?: string;
+}
+
+interface ProfileVisitItem {
+  id: string;
+  visitorUid: string;
+  visitorName: string;
+  visitorUsername: string;
+  visitorPhotoURL?: string;
+  visitorVerified: boolean;
+  durationSeconds: number;
+  createdAt: Timestamp | null;
+}
+
+interface GalleryPhotoItem {
+  id: string;
+  src: string;
+  label: string;
+  caption?: string;
+  createdAtMs: number;
+}
+
+interface FacebookProfileViewProps {
+  targetUid: string;
+  onBack?: () => void;
+  onViewProfile: (uid: string) => void;
+  onMessageMember: (uid: string) => void;
+  onStartAudioCall?: (peer: CallPeerInfo) => void;
+}
+
+function formatVisitTime(ts: Timestamp | null): string {
+  if (!ts) return 'Just now';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(ts.toDate());
+}
+
+export function FacebookProfileView({
+  targetUid,
+  onBack,
+  onViewProfile,
+  onMessageMember,
+  onStartAudioCall,
+}: FacebookProfileViewProps) {
+  const {
+    user,
+    profile,
+    isSuperAdmin,
+    updateProfileDetails,
+    sendVerificationEmail,
+    refreshVerificationStatus,
+    signOut,
+  } = useAuth();
+
+  const isOwnProfile = Boolean(user && targetUid === user.uid);
+
+  const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
+  const [directoryMember, setDirectoryMember] = useState<DirectoryProfileData | null>(null);
+  const [memberLoading, setMemberLoading] = useState(!isOwnProfile);
+
+  const [userPosts, setUserPosts] = useState<PostItem[]>([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+
+  const [visitors, setVisitors] = useState<ProfileVisitItem[]>([]);
+  const [visitorsLoading, setVisitorsLoading] = useState(true);
+
+  const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhotoItem | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  // Own profile editable state
+  const [fullName, setFullName] = useState(profile?.fullName ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [phone, setPhone] = useState(profile?.phone ?? '');
+  const [location, setLocation] = useState(profile?.location ?? '');
+  const [website, setWebsite] = useState(profile?.website ?? '');
+
+  const [savingMedia, setSavingMedia] = useState<'avatar' | 'cover' | null>(null);
+  const [savingForm, setSavingForm] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
+
+  const [, setBoundaryError] = useState<unknown>(null);
+
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const editNameInputRef = useRef<HTMLInputElement | null>(null);
+
+  const visitIdRef = useRef<string | null>(null);
+  const startedAtRef = useRef<number>(0);
+  const lastSavedDurationRef = useRef<number>(0);
+
+  // Reset tab when switching profile
+  useEffect(() => {
+    setActiveTab('posts');
+    setErrorMessage(null);
+    setLightboxPhoto(null);
+  }, [targetUid]);
+
+  // Sync own profile form fields
+  useEffect(() => {
+    if (!isOwnProfile || !profile) return;
+    setFullName(profile.fullName ?? '');
+    setBio(profile.bio ?? '');
+    setPhone(profile.phone ?? '');
+    setLocation(profile.location ?? '');
+    setWebsite(profile.website ?? '');
+  }, [isOwnProfile, profile]);
+
+  // Subscribe to directory entry when viewing another member's profile
+  useEffect(() => {
+    if (!user || isOwnProfile) {
+      setDirectoryMember(null);
+      setMemberLoading(false);
+      return;
+    }
+
+    setMemberLoading(true);
+    const dirRef = doc(db, 'directory', targetUid);
+    const unsubscribe = onSnapshot(
+      dirRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          setDirectoryMember({
+            uid: String(data.uid ?? snap.id),
+            username: String(data.username ?? ''),
+            fullName: String(data.fullName ?? 'Member'),
+            role: data.role === 'super_admin' ? 'super_admin' : 'user',
+            isActive: Boolean(data.isActive),
+            emailVerified: Boolean(data.emailVerified),
+            photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            coverURL: typeof data.coverURL === 'string' ? data.coverURL : undefined,
+            bio: typeof data.bio === 'string' ? data.bio : undefined,
+            location: typeof data.location === 'string' ? data.location : undefined,
+            website: typeof data.website === 'string' ? data.website : undefined,
+          });
+        } else {
+          setDirectoryMember(null);
+        }
+        setMemberLoading(false);
+      },
+      (error) => {
+        setMemberLoading(false);
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.GET, `directory/${targetUid}`);
+        });
+      }
+    );
+
+    return unsubscribe;
+  }, [targetUid, user, isOwnProfile]);
+
+  // Subscribe to public posts and filter for targetUid (no custom composite index needed)
+  useEffect(() => {
+    if (!user) return;
+    setPostsLoading(true);
+    const postsQuery = query(collection(db, 'posts'), where('isPublic', '==', true));
+    const unsubscribe = onSnapshot(
+      postsQuery,
+      (snapshot) => {
+        const list: PostItem[] = [];
+        for (const d of snapshot.docs) {
+          const data = d.data();
+          if (String(data.authorUid ?? '') !== targetUid) continue;
+          list.push({
+            id: d.id,
+            authorUid: String(data.authorUid ?? ''),
+            authorName: String(data.authorName ?? 'Member'),
+            authorUsername: String(data.authorUsername ?? 'member'),
+            authorPhotoURL:
+              typeof data.authorPhotoURL === 'string' ? data.authorPhotoURL : undefined,
+            authorVerified: Boolean(data.authorVerified),
+            caption: String(data.caption ?? ''),
+            imageURL: typeof data.imageURL === 'string' ? data.imageURL : undefined,
+            likeCount: typeof data.likeCount === 'number' ? data.likeCount : 0,
+            commentCount: typeof data.commentCount === 'number' ? data.commentCount : 0,
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+          });
+        }
+        list.sort(
+          (a, b) => (b.createdAt?.toMillis() ?? Date.now()) - (a.createdAt?.toMillis() ?? Date.now())
+        );
+        setUserPosts(list);
+        setPostsLoading(false);
+      },
+      (error) => {
+        setPostsLoading(false);
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.LIST, 'posts');
+        });
+      }
+    );
+    return unsubscribe;
+  }, [user, targetUid]);
+
+  // Real-time Profile Visitors list (own profile only)
+  useEffect(() => {
+    if (!user || !isOwnProfile) {
+      setVisitors([]);
+      setVisitorsLoading(false);
+      return;
+    }
+
+    setVisitorsLoading(true);
+    const visitsQuery = query(
+      collection(db, 'profileVisits'),
+      where('profileUid', '==', user.uid)
+    );
+    const unsubscribe = onSnapshot(
+      visitsQuery,
+      (snapshot) => {
+        const list: ProfileVisitItem[] = snapshot.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            visitorUid: String(data.visitorUid ?? ''),
+            visitorName: String(data.visitorName ?? 'Member'),
+            visitorUsername: String(data.visitorUsername ?? 'member'),
+            visitorPhotoURL:
+              typeof data.visitorPhotoURL === 'string' ? data.visitorPhotoURL : undefined,
+            visitorVerified: Boolean(data.visitorVerified),
+            durationSeconds:
+              typeof data.durationSeconds === 'number' ? data.durationSeconds : 0,
+            createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+          };
+        });
+        list.sort(
+          (a, b) => (b.createdAt?.toMillis() ?? Date.now()) - (a.createdAt?.toMillis() ?? Date.now())
+        );
+        setVisitors(list);
+        setVisitorsLoading(false);
+      },
+      (error) => {
+        setVisitorsLoading(false);
+        setBoundaryError(() => {
+          handleFirestoreError(error, OperationType.LIST, 'profileVisits');
+        });
+      }
+    );
+    return unsubscribe;
+  }, [user, isOwnProfile]);
+
+  // Track profile visit + live dwell duration + notification when visiting another active member
+  useEffect(() => {
+    if (
+      !targetUid ||
+      !user ||
+      !profile ||
+      isOwnProfile ||
+      !directoryMember?.isActive
+    ) {
+      return;
+    }
+
+    const visitId = `${user.uid}_${targetUid}_${Date.now()}`;
+    visitIdRef.current = visitId;
+    startedAtRef.current = Date.now();
+    lastSavedDurationRef.current = 0;
+    setElapsedSec(0);
+
+    const visitRef = doc(db, 'profileVisits', visitId);
+    const notifRef = doc(db, 'notifications', visitId);
+
+    const safePhoto =
+      profile.photoURL && profile.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX
+        ? profile.photoURL
+        : undefined;
+
+    const visitPayload: Record<string, unknown> = {
+      profileUid: targetUid,
+      visitorUid: user.uid,
+      visitorName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+      visitorUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+      visitorVerified: profile.emailVerified,
+      durationSeconds: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (safePhoto) visitPayload.visitorPhotoURL = safePhoto;
+
+    const notifPayload: Record<string, unknown> = {
+      recipientUid: targetUid,
+      senderUid: user.uid,
+      senderName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+      senderUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+      type: 'profile_visit',
+      text: 'viewed your profile',
+      targetId: user.uid,
+      visitDurationSec: 0,
+      isRead: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (safePhoto) notifPayload.senderPhotoURL = safePhoto;
+
+    let created = false;
+    const batch = writeBatch(db);
+    batch.set(visitRef, visitPayload);
+    batch.set(notifRef, notifPayload);
+    void batch
+      .commit()
+      .then(() => {
+        created = true;
+      })
+      .catch((err) => {
+        console.error('Failed to record profile visit:', err);
+      });
+
+    const flushDuration = () => {
+      if (!created || !visitIdRef.current) return;
+      const secs = Math.max(
+        lastSavedDurationRef.current,
+        Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000))
+      );
+      if (secs <= lastSavedDurationRef.current) return;
+      lastSavedDurationRef.current = secs;
+
+      const text = `viewed your profile for ${formatDuration(secs)}`.slice(
+        0,
+        SCHEMA_LIMITS.NOTIFICATION_TEXT_MAX
+      );
+
+      void updateDoc(visitRef, {
+        durationSeconds: secs,
+        updatedAt: serverTimestamp(),
+      }).catch(() => undefined);
+
+      void updateDoc(notifRef, {
+        visitDurationSec: secs,
+        text,
+        updatedAt: serverTimestamp(),
+      }).catch(() => undefined);
+    };
+
+    const tickInterval = window.setInterval(() => {
+      const secs = Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000));
+      setElapsedSec(secs);
+    }, 1000);
+
+    const syncInterval = window.setInterval(() => {
+      flushDuration();
+    }, 5000);
+
+    const handleVisibilityOrUnload = () => {
+      if (document.visibilityState === 'hidden') {
+        flushDuration();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrUnload);
+    window.addEventListener('pagehide', flushDuration);
+
+    return () => {
+      window.clearInterval(tickInterval);
+      window.clearInterval(syncInterval);
+      document.removeEventListener('visibilitychange', handleVisibilityOrUnload);
+      window.removeEventListener('pagehide', flushDuration);
+      flushDuration();
+      visitIdRef.current = null;
+    };
+  }, [targetUid, directoryMember?.isActive, user, profile, isOwnProfile]);
+
+  const viewedProfile: DirectoryProfileData | null = useMemo(() => {
+    if (isOwnProfile && profile) {
+      return {
+        uid: profile.uid,
+        username: profile.username,
+        fullName: profile.fullName,
+        role: profile.role,
+        isActive: profile.status === 'active',
+        emailVerified: profile.emailVerified,
+        photoURL: profile.photoURL || user?.photoURL || undefined,
+        coverURL: profile.coverURL,
+        bio: profile.bio,
+        location: profile.location,
+        website: profile.website,
+      };
+    }
+    return directoryMember;
+  }, [isOwnProfile, profile, user?.photoURL, directoryMember]);
+
+  const galleryPhotos = useMemo<GalleryPhotoItem[]>(() => {
+    const items: GalleryPhotoItem[] = [];
+    for (const p of userPosts) {
+      if (p.imageURL) {
+        items.push({
+          id: `post_${p.id}`,
+          src: p.imageURL,
+          label: 'Post Photo',
+          caption: p.caption || undefined,
+          createdAtMs: p.createdAt?.toMillis() ?? 0,
+        });
+      }
+    }
+    if (viewedProfile?.coverURL) {
+      items.push({
+        id: `cover_${viewedProfile.uid}`,
+        src: viewedProfile.coverURL,
+        label: 'Cover Photo',
+        createdAtMs: 0,
+      });
+    }
+    if (viewedProfile?.photoURL) {
+      items.push({
+        id: `avatar_${viewedProfile.uid}`,
+        src: viewedProfile.photoURL,
+        label: 'Profile Photo',
+        createdAtMs: 0,
+      });
+    }
+    return items;
+  }, [userPosts, viewedProfile]);
+
+  async function handleAvatarUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !profile) return;
+
+    setErrorMessage(null);
+    setSavingMedia('avatar');
+    try {
+      const compressed = await compressAvatarImage(file);
+      await updateProfileDetails({
+        fullName: profile.fullName,
+        bio: profile.bio ?? '',
+        phone: profile.phone ?? '',
+        location: profile.location ?? '',
+        website: profile.website ?? '',
+        photoURL: compressed,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to update profile photo.');
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (!profile) return;
+    setErrorMessage(null);
+    setSavingMedia('avatar');
+    try {
+      await updateProfileDetails({
+        fullName: profile.fullName,
+        bio: profile.bio ?? '',
+        phone: profile.phone ?? '',
+        location: profile.location ?? '',
+        website: profile.website ?? '',
+        photoURL: null,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to remove profile photo.');
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function handleCoverUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !profile) return;
+
+    setErrorMessage(null);
+    setSavingMedia('cover');
+    try {
+      const compressed = await compressCoverImage(file);
+      await updateProfileDetails({
+        fullName: profile.fullName,
+        bio: profile.bio ?? '',
+        phone: profile.phone ?? '',
+        location: profile.location ?? '',
+        website: profile.website ?? '',
+        coverURL: compressed,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to update cover photo.');
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function handleRemoveCover() {
+    if (!profile) return;
+    setErrorMessage(null);
+    setSavingMedia('cover');
+    try {
+      await updateProfileDetails({
+        fullName: profile.fullName,
+        bio: profile.bio ?? '',
+        phone: profile.phone ?? '',
+        location: profile.location ?? '',
+        website: profile.website ?? '',
+        coverURL: null,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to remove cover photo.');
+    } finally {
+      setSavingMedia(null);
+    }
+  }
+
+  async function handleProfileSave(e: FormEvent) {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSavedNotice(false);
+    setSavingForm(true);
+
+    try {
+      await updateProfileDetails({
+        fullName,
+        bio,
+        phone,
+        location,
+        website,
+      });
+      setSavedNotice(true);
+      window.setTimeout(() => setSavedNotice(false), 3000);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to save profile.');
+    } finally {
+      setSavingForm(false);
+    }
+  }
+
+  async function handleSendVerification() {
+    setVerifyMessage(null);
+    setVerifyBusy(true);
+    try {
+      await sendVerificationEmail();
+      setVerifyMessage('Verification email sent. Check your inbox, then click Check Status.');
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : 'Unable to send verification email.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  }
+
+  async function handleRefreshVerification() {
+    setVerifyMessage(null);
+    setVerifyBusy(true);
+    try {
+      const verified = await refreshVerificationStatus();
+      setVerifyMessage(
+        verified
+          ? 'Email verified! Your verified badge is now active.'
+          : 'Email is not verified yet. Open the link in your inbox and try again.'
+      );
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : 'Unable to check verification status.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  }
+
+  function jumpToEdit() {
+    setActiveTab('about');
+    window.setTimeout(() => {
+      editNameInputRef.current?.focus();
+    }, 60);
+  }
+
+  if (memberLoading) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-4">
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="h-44 sm:h-56 bg-slate-200 animate-pulse" />
+          <div className="p-6 space-y-3">
+            <div className="w-24 h-24 rounded-full bg-slate-200 -mt-16 border-4 border-white animate-pulse" />
+            <div className="h-5 w-48 bg-slate-100 rounded animate-pulse" />
+            <div className="h-3.5 w-32 bg-slate-100 rounded animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!viewedProfile) {
+    return (
+      <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
+        <p className="text-sm font-semibold text-slate-900">Member profile unavailable</p>
+        <p className="text-xs text-slate-500">
+          This account may no longer be active on MirBook.
+        </p>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const tabs: { id: ProfileTab; label: string; count?: number; icon: typeof FileText }[] = [
+    { id: 'posts', label: 'Posts', count: userPosts.length, icon: FileText },
+    { id: 'photos', label: 'Photos', count: galleryPhotos.length, icon: ImageIcon },
+    { id: 'about', label: 'About', icon: Info },
+    ...(isOwnProfile
+      ? [{ id: 'visitors' as const, label: 'Visitors', count: visitors.length, icon: Eye }]
+      : []),
+  ];
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      {/* Optional Back & Dwell Bar */}
+      {(onBack || (!isOwnProfile && viewedProfile.isActive)) && (
+        <div className="flex items-center justify-between gap-3">
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          {!isOwnProfile && viewedProfile.isActive && (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono tabular-nums text-slate-600"
+              title="Time spent on this profile"
+            >
+              <Clock className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Viewing {formatClockDuration(elapsedSec)}</span>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Facebook-style Cover & Header Card */}
+      <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        {/* Hidden File Inputs for Cover & Avatar */}
+        {isOwnProfile && (
+          <>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleCoverUpload(e)}
+              className="hidden"
+            />
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleAvatarUpload(e)}
+              className="hidden"
+            />
+          </>
+        )}
+
+        {/* Cover Photo Area */}
+        <div className="relative h-44 sm:h-60 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 overflow-hidden">
+          {viewedProfile.coverURL ? (
+            <img
+              src={viewedProfile.coverURL}
+              alt={`${viewedProfile.fullName}'s cover`}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full flex items-end justify-start p-5 sm:p-6">
+              <span className="text-xs font-mono tracking-wide text-slate-300/80 uppercase">
+                MirBook Profile
+              </span>
+            </div>
+          )}
+
+          {isOwnProfile && (
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+              {viewedProfile.coverURL && (
+                <button
+                  type="button"
+                  disabled={savingMedia === 'cover'}
+                  onClick={() => void handleRemoveCover()}
+                  aria-label="Remove cover photo"
+                  className="min-h-[36px] min-w-[36px] px-2.5 py-1.5 rounded-xl bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-medium backdrop-blur-sm inline-flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={savingMedia === 'cover'}
+                onClick={() => coverInputRef.current?.click()}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-white/95 hover:bg-white text-slate-900 text-xs font-semibold shadow-sm inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                <span>
+                  {savingMedia === 'cover'
+                    ? 'Saving...'
+                    : viewedProfile.coverURL
+                      ? 'Edit Cover Photo'
+                      : 'Add Cover Photo'}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Overlapping Avatar + Identity + Action Buttons */}
+        <div className="px-5 sm:px-7 pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-4 min-w-0">
+              <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0">
+                {viewedProfile.photoURL ? (
+                  <img
+                    src={viewedProfile.photoURL}
+                    alt={viewedProfile.fullName}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full rounded-full object-cover border-4 border-white shadow-md bg-white"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-slate-900 text-white flex items-center justify-center text-3xl font-bold border-4 border-white shadow-md">
+                    {viewedProfile.fullName.charAt(0).toUpperCase()}
+                  </div>
+                )}
+
+                {isOwnProfile && (
+                  <button
+                    type="button"
+                    disabled={savingMedia === 'avatar'}
+                    onClick={() => avatarInputRef.current?.click()}
+                    aria-label="Update profile photo"
+                    title="Update profile photo"
+                    className="absolute bottom-1 right-1 w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-800 shadow-sm hover:bg-slate-50 flex items-center justify-center disabled:opacity-50"
+                  >
+                    <Camera className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="min-w-0 pt-1 sm:pb-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 truncate">
+                    {viewedProfile.fullName}
+                  </h2>
+                  <MemberBadges
+                    isActive={viewedProfile.isActive}
+                    emailVerified={viewedProfile.emailVerified}
+                    size="md"
+                    showLabels
+                  />
+                </div>
+                <p className="text-xs font-mono text-slate-500 mt-0.5">
+                  @{viewedProfile.username} ·{' '}
+                  {viewedProfile.role === 'super_admin' ? 'Super Admin' : 'Member'}
+                </p>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center flex-wrap gap-2 sm:pb-1 shrink-0">
+              {isOwnProfile ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={jumpToEdit}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void signOut()}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onMessageMember(viewedProfile.uid)}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 transition-colors whitespace-nowrap"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Message</span>
+                  </button>
+                  {onStartAudioCall && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onStartAudioCall({
+                          uid: viewedProfile.uid,
+                          fullName: viewedProfile.fullName,
+                          username: viewedProfile.username,
+                          photoURL: viewedProfile.photoURL,
+                        })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 transition-colors whitespace-nowrap"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>Audio Call</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Bio & Quick Meta */}
+          {(viewedProfile.bio || viewedProfile.location || viewedProfile.website) && (
+            <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+              {viewedProfile.bio && (
+                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words">
+                  {viewedProfile.bio}
+                </p>
+              )}
+              {(viewedProfile.location || viewedProfile.website) && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+                  {viewedProfile.location && (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{viewedProfile.location}</span>
+                    </span>
+                  )}
+                  {viewedProfile.website && (
+                    <a
+                      href={
+                        viewedProfile.website.startsWith('http')
+                          ? viewedProfile.website
+                          : `https://${viewedProfile.website}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-indigo-600 hover:underline truncate max-w-xs"
+                    >
+                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{viewedProfile.website}</span>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {errorMessage && (
+            <p role="alert" className="mt-3 text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">
+              {errorMessage}
+            </p>
+          )}
+        </div>
+
+        {/* Facebook Section-by-Section Navigation Tabs */}
+        <div
+          role="tablist"
+          aria-label="Profile sections"
+          className="border-t border-slate-200 px-3 sm:px-6 flex items-center gap-1 overflow-x-auto bg-slate-50/50"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                type="button"
+                aria-selected={isSelected}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative min-h-[46px] px-4 py-2.5 text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                  isSelected
+                    ? 'border-indigo-600 text-indigo-700 bg-white'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span
+                    className={`text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded-full ${
+                      isSelected ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* SECTION 1: POSTS */}
+      {activeTab === 'posts' && (
+        <div className="space-y-4">
+          {postsLoading ? (
+            <div className="space-y-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+                  <div className="h-4 w-36 bg-slate-100 rounded animate-pulse" />
+                  <div className="h-24 w-full bg-slate-100 rounded-xl animate-pulse" />
+                </div>
+              ))}
+            </div>
+          ) : userPosts.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl px-6 py-12 text-center">
+              <p className="text-sm font-semibold text-slate-900">No posts uploaded yet</p>
+              <p className="text-xs text-slate-500 mt-1">
+                {isOwnProfile
+                  ? 'Posts and photos you share on the MirBook Feed will appear here.'
+                  : `${viewedProfile.fullName} has not shared any posts yet.`}
+              </p>
+            </div>
+          ) : (
+            userPosts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                currentUid={user?.uid ?? ''}
+                isSuperAdmin={isSuperAdmin}
+                onViewProfile={onViewProfile}
+              />
+            ))
+          )}
+        </div>
+      )}
+
+      {/* SECTION 2: PHOTOS */}
+      {activeTab === 'photos' && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Uploaded Photos ({galleryPhotos.length})
+            </h3>
+            <span className="text-xs text-slate-500">Click any photo to view</span>
+          </div>
+
+          {galleryPhotos.length === 0 ? (
+            <div className="py-12 text-center">
+              <p className="text-sm font-medium text-slate-900">No photos uploaded yet</p>
+              <p className="text-xs text-slate-500 mt-1">
+                Uploaded profile photos, cover banners, and feed photos appear in this section.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {galleryPhotos.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLightboxPhoto(item)}
+                  className="group relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                >
+                  <img
+                    src={item.src}
+                    alt={item.label}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-2.5 text-left">
+                    <span className="text-[11px] font-medium text-white block truncate">
+                      {item.label}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* SECTION 3: ABOUT (& Edit Profile for Own Profile) */}
+      {activeTab === 'about' && (
+        <div className="space-y-5">
+          {/* Structured About Summary Card */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">About {viewedProfile.fullName}</h3>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Role & Status</span>
+                </dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {viewedProfile.role === 'super_admin' ? 'Super Admin' : 'MirBook Member'} ·{' '}
+                  <span className={viewedProfile.isActive ? 'text-emerald-700' : 'text-amber-700'}>
+                    {viewedProfile.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                </dd>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                  <BadgeCheck className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Verification</span>
+                </dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {viewedProfile.emailVerified ? 'Verified Email Badge' : 'Email Not Verified'}
+                </dd>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Location</span>
+                </dt>
+                <dd className="mt-1 text-slate-900">
+                  {viewedProfile.location || 'Not added'}
+                </dd>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <dt className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Website</span>
+                </dt>
+                <dd className="mt-1 truncate">
+                  {viewedProfile.website ? (
+                    <a
+                      href={
+                        viewedProfile.website.startsWith('http')
+                          ? viewedProfile.website
+                          : `https://${viewedProfile.website}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-indigo-600 hover:underline"
+                    >
+                      {viewedProfile.website}
+                    </a>
+                  ) : (
+                    <span className="text-slate-500">Not added</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+              <p className="text-xs font-medium text-slate-500 mb-1">Bio</p>
+              <p className="text-sm text-slate-800 whitespace-pre-wrap break-words leading-relaxed">
+                {viewedProfile.bio || 'No bio added yet.'}
+              </p>
+            </div>
+          </section>
+
+          {/* Editable Settings & Verification (Own Profile Only) */}
+          {isOwnProfile && (
+            <>
+              <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Edit Profile Details</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Update your profile & cover photos, bio, and contact details (username & password cannot be changed).
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingMedia === 'avatar'}
+                      onClick={() => avatarInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Upload Photo</span>
+                    </button>
+                    {profile?.photoURL && (
+                      <button
+                        type="button"
+                        disabled={savingMedia === 'avatar'}
+                        onClick={() => void handleRemoveAvatar()}
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove Photo</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <form onSubmit={(e) => void handleProfileSave(e)} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="fb-locked-username" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Username (Locked)
+                      </label>
+                      <input
+                        id="fb-locked-username"
+                        type="text"
+                        readOnly
+                        disabled
+                        value={`@${profile?.username ?? ''}`}
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label htmlFor="fb-full-name" className="text-sm font-medium text-slate-700">
+                          Full Name
+                        </label>
+                        <span className="text-xs font-mono tabular-nums text-slate-400">
+                          {fullName.trim().length}/{SCHEMA_LIMITS.FULL_NAME_MAX}
+                        </span>
+                      </div>
+                      <input
+                        ref={editNameInputRef}
+                        id="fb-full-name"
+                        type="text"
+                        required
+                        maxLength={SCHEMA_LIMITS.FULL_NAME_MAX}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="fb-bio" className="text-sm font-medium text-slate-700">
+                        Bio
+                      </label>
+                      <span className="text-xs font-mono tabular-nums text-slate-400">
+                        {bio.trim().length}/{SCHEMA_LIMITS.BIO_MAX}
+                      </span>
+                    </div>
+                    <textarea
+                      id="fb-bio"
+                      rows={3}
+                      maxLength={SCHEMA_LIMITS.BIO_MAX}
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      placeholder="Write a short bio visible on your profile"
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent resize-y"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label htmlFor="fb-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Phone (Private)
+                      </label>
+                      <input
+                        id="fb-phone"
+                        type="tel"
+                        maxLength={SCHEMA_LIMITS.PHONE_MAX}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+880..."
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="fb-location" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Location
+                      </label>
+                      <input
+                        id="fb-location"
+                        type="text"
+                        maxLength={SCHEMA_LIMITS.LOCATION_MAX}
+                        value={location}
+                        onChange={(e) => setLocation(e.target.value)}
+                        placeholder="City, Country"
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                      />
+                    </div>
+
+                    <div>
+                      <label htmlFor="fb-website" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Website
+                      </label>
+                      <input
+                        id="fb-website"
+                        type="text"
+                        maxLength={SCHEMA_LIMITS.WEBSITE_MAX}
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
+                        placeholder="https://..."
+                        className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingForm}
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors"
+                    >
+                      {savedNotice ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Profile Saved</span>
+                        </>
+                      ) : (
+                        <span>{savingForm ? 'Saving...' : 'Save Profile'}</span>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </section>
+
+              {!profile?.emailVerified && (
+                <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Verify Email for Verified Badge
+                  </h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    Verify{' '}
+                    <span className="font-mono text-slate-800">{profile?.email || user?.email}</span>{' '}
+                    to display a blue Verified Badge next to your name across MirBook.
+                  </p>
+
+                  {verifyMessage && (
+                    <p className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-xl px-3.5 py-2.5">
+                      {verifyMessage}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={() => void handleSendVerification()}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      <MailCheck className="w-4 h-4" />
+                      <span>Send Verification Email</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={() => void handleRefreshVerification()}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      <span>Check Status</span>
+                    </button>
+                  </div>
+                </section>
+              )}
+
+              <PWAInstallButton variant="card" />
+            </>
+          )}
+        </div>
+      )}
+
+      {/* SECTION 4: PROFILE VISITORS (Own Profile Only) */}
+      {activeTab === 'visitors' && isOwnProfile && (
+        <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <Eye className="w-4 h-4 text-slate-700" />
+              <h3 className="text-sm font-semibold text-slate-900">Profile Visitors</h3>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-slate-500">
+              {visitors.length} {visitors.length === 1 ? 'visit' : 'visits'}
+            </span>
+          </div>
+
+          {visitorsLoading ? (
+            <div className="p-6 space-y-3">
+              {[1, 2].map((i) => (
+                <div key={i} className="h-12 bg-slate-100 rounded-xl animate-pulse" />
+              ))}
+            </div>
+          ) : visitors.length === 0 ? (
+            <div className="px-6 py-12 text-center text-xs text-slate-500">
+              No one has visited your profile yet. When another member opens your profile, their
+              name and exact visit duration will appear here.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {visitors.map((visit) => (
+                <li key={visit.id}>
+                  <button
+                    type="button"
+                    onClick={() => onViewProfile(visit.visitorUid)}
+                    className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {visit.visitorPhotoURL ? (
+                        <img
+                          src={visit.visitorPhotoURL}
+                          alt={visit.visitorName}
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                          {visit.visitorName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-semibold text-slate-900 truncate">
+                            {visit.visitorName}
+                          </span>
+                          <MemberBadges isActive emailVerified={visit.visitorVerified} />
+                        </div>
+                        <p className="text-xs font-mono text-slate-500 truncate">
+                          @{visit.visitorUsername} · {formatVisitTime(visit.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-slate-700 whitespace-nowrap shrink-0">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{formatDuration(visit.durationSeconds)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* Photo Lightbox Modal */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxPhoto(null);
+          }}
+        >
+          <div className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-slate-900">{lightboxPhoto.label}</span>
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                aria-label="Close photo preview"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-950 flex items-center justify-center max-h-[75vh]">
+              <img
+                src={lightboxPhoto.src}
+                alt={lightboxPhoto.label}
+                referrerPolicy="no-referrer"
+                className="max-h-[75vh] w-auto object-contain"
+              />
+            </div>
+            {lightboxPhoto.caption && (
+              <p className="p-4 text-sm text-slate-700 border-t border-slate-100 whitespace-pre-wrap break-words">
+                {lightboxPhoto.caption}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

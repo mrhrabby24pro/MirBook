@@ -70,6 +70,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
             authProvider: data.authProvider === 'google' ? 'google' : 'password',
             emailVerified: Boolean(data.emailVerified),
             photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            coverURL: typeof data.coverURL === 'string' ? data.coverURL : undefined,
             bio: typeof data.bio === 'string' ? data.bio : undefined,
             location: typeof data.location === 'string' ? data.location : undefined,
             website: typeof data.website === 'string' ? data.website : undefined,
@@ -153,6 +154,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
         updatedAt: serverTimestamp(),
       };
       if (target.photoURL) dirPayload.photoURL = target.photoURL;
+      if (target.coverURL) dirPayload.coverURL = target.coverURL;
       if (target.bio) dirPayload.bio = target.bio;
       if (target.location) dirPayload.location = target.location;
       if (target.website) dirPayload.website = target.website;
