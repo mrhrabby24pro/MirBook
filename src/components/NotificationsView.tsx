@@ -12,13 +12,17 @@ import {
   Bell,
   CheckCheck,
   Clock,
+  CornerDownRight,
   Eye,
   Heart,
   MessageCircle,
   MessageSquare,
   Trash2,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useDirectory } from '../contexts/DirectoryContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatDuration } from '../utils/audioRecorder';
 
@@ -29,7 +33,15 @@ export interface NotificationItem {
   senderName: string;
   senderUsername: string;
   senderPhotoURL?: string;
-  type: 'message' | 'profile_visit' | 'post_like' | 'post_comment';
+  type:
+    | 'message'
+    | 'profile_visit'
+    | 'post_like'
+    | 'post_comment'
+    | 'comment_reply'
+    | 'friend_request'
+    | 'friend_accept'
+    | 'follow';
   text: string;
   targetId?: string;
   visitDurationSec?: number;
@@ -68,6 +80,14 @@ function NotificationTypeIcon({ type }: { type: NotificationItem['type'] }) {
       return <Heart className="w-3.5 h-3.5 text-[#E41E3F]" />;
     case 'post_comment':
       return <MessageCircle className="w-3.5 h-3.5 text-[#31A24C]" />;
+    case 'comment_reply':
+      return <CornerDownRight className="w-3.5 h-3.5 text-[#1877F2]" />;
+    case 'friend_request':
+      return <UserPlus className="w-3.5 h-3.5 text-[#1877F2]" />;
+    case 'friend_accept':
+      return <UserCheck className="w-3.5 h-3.5 text-[#42B72A]" />;
+    case 'follow':
+      return <UserPlus className="w-3.5 h-3.5 text-[#1877F2]" />;
   }
 }
 
@@ -79,6 +99,7 @@ export function NotificationsView({
   onOpenFeed,
 }: NotificationsViewProps) {
   const { user } = useAuth();
+  const { resolveMember } = useDirectory();
   const [busy, setBusy] = useState(false);
 
   const unreadItems = notifications.filter((n) => !n.isRead);
@@ -100,7 +121,12 @@ export function NotificationsView({
     await markOneRead(item);
     if (item.type === 'message') {
       onOpenChat(item.senderUid);
-    } else if (item.type === 'profile_visit') {
+    } else if (
+      item.type === 'profile_visit' ||
+      item.type === 'friend_request' ||
+      item.type === 'friend_accept' ||
+      item.type === 'follow'
+    ) {
       onViewProfile(item.senderUid);
     } else {
       onOpenFeed();
@@ -178,75 +204,82 @@ export function NotificationsView({
           </div>
         ) : (
           <ul className="divide-y divide-[#E4E6EB]/70">
-            {notifications.map((item) => (
-              <li
-                key={item.id}
-                className={`px-4 sm:px-5 py-3.5 flex items-start gap-3 transition-colors ${
-                  item.isRead ? 'bg-white hover:bg-[#F0F2F5]/60' : 'bg-[#E7F3FF]/65 hover:bg-[#E7F3FF]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => void handleOpenNotification(item)}
-                  className="flex items-start gap-3 min-w-0 flex-1 text-left"
+            {notifications.map((item) => {
+              const sender = resolveMember(item.senderUid, {
+                fullName: item.senderName,
+                username: item.senderUsername,
+                photoURL: item.senderPhotoURL,
+              });
+              return (
+                <li
+                  key={item.id}
+                  className={`px-4 sm:px-5 py-3.5 flex items-start gap-3 transition-colors ${
+                    item.isRead ? 'bg-white hover:bg-[#F0F2F5]/60' : 'bg-[#E7F3FF]/65 hover:bg-[#E7F3FF]'
+                  }`}
                 >
-                  {item.senderPhotoURL ? (
-                    <img
-                      src={item.senderPhotoURL}
-                      alt={item.senderName}
-                      referrerPolicy="no-referrer"
-                      className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
-                      {item.senderName.charAt(0).toUpperCase()}
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenNotification(item)}
+                    className="flex items-start gap-3 min-w-0 flex-1 text-left"
+                  >
+                    {sender.photoURL ? (
+                      <img
+                        src={sender.photoURL}
+                        alt={sender.fullName}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-sm font-bold shrink-0">
+                        {sender.fullName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <NotificationTypeIcon type={item.type} />
+                        <span className="text-sm font-semibold text-[#050505] truncate">
+                          {sender.fullName}
+                        </span>
+                        <span className="text-xs font-mono text-[#65676B]">
+                          @{sender.username}
+                        </span>
+                      </div>
+
+                      <p className="text-xs sm:text-sm text-[#050505] mt-0.5 break-words">
+                        {item.text}
+                      </p>
+
+                      <div className="flex items-center gap-2 text-[11px] text-[#65676B] mt-1">
+                        <span className={!item.isRead ? 'text-[#1877F2] font-semibold' : ''}>
+                          {formatNotifTime(item.createdAt)}
+                        </span>
+                        {item.type === 'profile_visit' &&
+                          typeof item.visitDurationSec === 'number' &&
+                          item.visitDurationSec > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#050505]">
+                                <Clock className="w-3 h-3 text-[#1877F2]" />
+                                <span>Stayed {formatDuration(item.visitDurationSec)}</span>
+                              </span>
+                            </>
+                          )}
+                      </div>
                     </div>
-                  )}
+                  </button>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <NotificationTypeIcon type={item.type} />
-                      <span className="text-sm font-semibold text-[#050505] truncate">
-                        {item.senderName}
-                      </span>
-                      <span className="text-xs font-mono text-[#65676B]">
-                        @{item.senderUsername}
-                      </span>
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-[#050505] mt-0.5 break-words">
-                      {item.text}
-                    </p>
-
-                    <div className="flex items-center gap-2 text-[11px] text-[#65676B] mt-1">
-                      <span className={!item.isRead ? 'text-[#1877F2] font-semibold' : ''}>
-                        {formatNotifTime(item.createdAt)}
-                      </span>
-                      {item.type === 'profile_visit' &&
-                        typeof item.visitDurationSec === 'number' &&
-                        item.visitDurationSec > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[#050505]">
-                              <Clock className="w-3 h-3 text-[#1877F2]" />
-                              <span>Stayed {formatDuration(item.visitDurationSec)}</span>
-                            </span>
-                          </>
-                        )}
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(item.id)}
-                  aria-label="Remove notification"
-                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors shrink-0"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(item.id)}
+                    aria-label="Remove notification"
+                    className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full text-[#65676B] hover:text-[#E41E3F] hover:bg-[#F0F2F5] transition-colors shrink-0"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

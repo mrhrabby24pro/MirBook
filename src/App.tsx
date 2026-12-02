@@ -18,6 +18,7 @@ import {
   Plus,
   ShieldCheck,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { AudioCallOverlay } from './components/AudioCallOverlay';
@@ -37,11 +38,28 @@ import { SuperAdminDashboard } from './components/SuperAdminDashboard';
 import { type AppSection } from './components/WorkspaceView';
 import { AudioCallProvider, useAudioCall } from './contexts/AudioCallContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { DirectoryProvider, useDirectory } from './contexts/DirectoryContext';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
+
+function parseNotificationType(raw: string): NotificationItem['type'] {
+  if (
+    raw === 'profile_visit' ||
+    raw === 'post_like' ||
+    raw === 'post_comment' ||
+    raw === 'comment_reply' ||
+    raw === 'friend_request' ||
+    raw === 'friend_accept' ||
+    raw === 'follow'
+  ) {
+    return raw;
+  }
+  return 'message';
+}
 
 function AppShell() {
   const { user, profile, authReady, profileReady, isSuperAdmin, signOut } = useAuth();
   const { startAudioCall } = useAudioCall();
+  const { resolveMember } = useDirectory();
   const [activeSection, setActiveSection] = useState<AppSection>('feed');
   const [createSignal, setCreateSignal] = useState(0);
   const [adminSelectedUid, setAdminSelectedUid] = useState<string | undefined>(undefined);
@@ -69,9 +87,12 @@ function AppShell() {
     }
   }, [isSuperAdmin, user]);
 
-  // Guard: never allow non-admin users onto database or admin sections
+  // Guard: never allow non-admin users onto database, admin, or members sections
   useEffect(() => {
-    if (!isSuperAdmin && (activeSection === 'database' || activeSection === 'admin')) {
+    if (
+      !isSuperAdmin &&
+      (activeSection === 'database' || activeSection === 'admin' || activeSection === 'members')
+    ) {
       setActiveSection('feed');
     }
   }, [isSuperAdmin, activeSection]);
@@ -101,13 +122,7 @@ function AppShell() {
       (snapshot) => {
         const list: NotificationItem[] = snapshot.docs.map((d) => {
           const data = d.data();
-          const typeRaw = String(data.type ?? 'message');
-          const type: NotificationItem['type'] =
-            typeRaw === 'profile_visit' ||
-            typeRaw === 'post_like' ||
-            typeRaw === 'post_comment'
-              ? typeRaw
-              : 'message';
+          const type = parseNotificationType(String(data.type ?? 'message'));
 
           return {
             id: d.id,
@@ -195,6 +210,7 @@ function AppShell() {
     isSuperAdmin
       ? [
           { id: 'admin', label: 'Super Admin', shortLabel: 'Admin', icon: ShieldCheck },
+          { id: 'members', label: 'Members', shortLabel: 'Members', icon: Users },
           { id: 'feed', label: 'Feed', shortLabel: 'Feed', icon: LayoutGrid },
           { id: 'messages', label: 'Messages', shortLabel: 'Chat', icon: MessageSquare },
           { id: 'database', label: 'Database', shortLabel: 'Data', icon: Database },
@@ -238,6 +254,14 @@ function AppShell() {
     setActiveSection('messages');
   };
 
+  const handleOpenMemberProfile = (uid: string) => {
+    if (uid === user.uid) {
+      handleSelectSection('account');
+    } else {
+      setViewingProfileUid(uid);
+    }
+  };
+
   const handleToastClick = (item: NotificationItem) => {
     setToastNotification(null);
     if (!item.isRead) {
@@ -248,12 +272,25 @@ function AppShell() {
     }
     if (item.type === 'message') {
       handleOpenChat(item.senderUid);
-    } else if (item.type === 'profile_visit') {
-      setViewingProfileUid(item.senderUid);
+    } else if (
+      item.type === 'profile_visit' ||
+      item.type === 'friend_request' ||
+      item.type === 'friend_accept' ||
+      item.type === 'follow'
+    ) {
+      handleOpenMemberProfile(item.senderUid);
     } else {
-      setActiveSection('feed');
+      handleSelectSection('feed');
     }
   };
+
+  const toastMember = toastNotification
+    ? resolveMember(toastNotification.senderUid, {
+        fullName: toastNotification.senderName,
+        username: toastNotification.senderUsername,
+        photoURL: toastNotification.senderPhotoURL,
+      })
+    : null;
 
   return (
     <div className="min-h-screen bg-[#F0F2F5] flex flex-col lg:flex-row">
@@ -396,28 +433,28 @@ function AppShell() {
         </header>
 
         {/* Live Floating Notification Toast */}
-        {toastNotification && (
+        {toastNotification && toastMember && (
           <div className="fixed top-16 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm bg-white border border-[#E4E6EB] rounded-xl p-3.5 shadow-lg flex items-start gap-3">
             <button
               type="button"
               onClick={() => handleToastClick(toastNotification)}
               className="flex items-start gap-3 flex-1 min-w-0 text-left"
             >
-              {toastNotification.senderPhotoURL ? (
+              {toastMember.photoURL ? (
                 <img
-                  src={toastNotification.senderPhotoURL}
-                  alt={toastNotification.senderName}
+                  src={toastMember.photoURL}
+                  alt={toastMember.fullName}
                   referrerPolicy="no-referrer"
                   className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
                 />
               ) : (
                 <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                  {toastNotification.senderName.charAt(0).toUpperCase()}
+                  {toastMember.fullName.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#050505] truncate">
-                  {toastNotification.senderName}
+                  {toastMember.fullName}
                 </p>
                 <p className="text-xs text-[#65676B] mt-0.5 line-clamp-2">
                   {toastNotification.text}
@@ -441,35 +478,27 @@ function AppShell() {
             <FacebookProfileView
               targetUid={viewingProfileUid}
               onBack={() => setViewingProfileUid(null)}
-              onViewProfile={(uid) =>
-                setViewingProfileUid(uid === user.uid ? null : uid)
-              }
+              onViewProfile={handleOpenMemberProfile}
               onMessageMember={handleOpenChat}
               onStartAudioCall={(peer) => void startAudioCall(peer)}
             />
           ) : (
             <>
-              {activeSection === 'admin' && isSuperAdmin && (
-                <SuperAdminDashboard onOpenUserDatabase={handleOpenUserDatabase} />
+              {(activeSection === 'admin' || activeSection === 'members') && isSuperAdmin && (
+                <SuperAdminDashboard
+                  initialView={activeSection === 'members' ? 'members' : 'approvals'}
+                  onOpenUserDatabase={handleOpenUserDatabase}
+                  onViewProfile={handleOpenMemberProfile}
+                />
               )}
               {activeSection === 'feed' && (
-                <FeedView
-                  onViewProfile={(uid) =>
-                    uid === user.uid
-                      ? handleSelectSection('account')
-                      : setViewingProfileUid(uid)
-                  }
-                />
+                <FeedView onViewProfile={handleOpenMemberProfile} />
               )}
               {activeSection === 'messages' && (
                 <MembersMessagesView
                   initialPeerUid={chatPeerUid}
                   onClearInitialPeer={() => setChatPeerUid(null)}
-                  onViewProfile={(uid) =>
-                    uid === user.uid
-                      ? handleSelectSection('account')
-                      : setViewingProfileUid(uid)
-                  }
+                  onViewProfile={handleOpenMemberProfile}
                 />
               )}
               {activeSection === 'notifications' && (
@@ -477,11 +506,7 @@ function AppShell() {
                   notifications={notifications}
                   loading={notificationsLoading}
                   onOpenChat={handleOpenChat}
-                  onViewProfile={(uid) =>
-                    uid === user.uid
-                      ? handleSelectSection('account')
-                      : setViewingProfileUid(uid)
-                  }
+                  onViewProfile={handleOpenMemberProfile}
                   onOpenFeed={() => handleSelectSection('feed')}
                 />
               )}
@@ -495,11 +520,7 @@ function AppShell() {
               {activeSection === 'account' && (
                 <FacebookProfileView
                   targetUid={user.uid}
-                  onViewProfile={(uid) =>
-                    uid === user.uid
-                      ? handleSelectSection('account')
-                      : setViewingProfileUid(uid)
-                  }
+                  onViewProfile={handleOpenMemberProfile}
                   onMessageMember={handleOpenChat}
                   onStartAudioCall={(peer) => void startAudioCall(peer)}
                 />
@@ -516,7 +537,11 @@ function AppShell() {
       >
         <div
           className={`grid h-16 items-center ${
-            navItems.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
+            navItems.length === 6
+              ? 'grid-cols-6'
+              : navItems.length === 5
+                ? 'grid-cols-5'
+                : 'grid-cols-4'
           }`}
         >
           {navItems.map((item) => {
@@ -557,9 +582,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AudioCallProvider>
-          <AppShell />
-        </AudioCallProvider>
+        <DirectoryProvider>
+          <AudioCallProvider>
+            <AppShell />
+          </AudioCallProvider>
+        </DirectoryProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

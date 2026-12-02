@@ -36,7 +36,15 @@ service cloud.firestore {
 
     function isActiveUser(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+        && (
+          get(/databases/$(database)/documents/users/$(userId)).data.status == 'active'
+          || (
+            get(/databases/$(database)/documents/users/$(userId)).data.status == 'temp_blocked'
+            && 'blockedUntil' in get(/databases/$(database)/documents/users/$(userId)).data
+            && get(/databases/$(database)/documents/users/$(userId)).data.blockedUntil is timestamp
+            && request.time >= get(/databases/$(database)/documents/users/$(userId)).data.blockedUntil
+          )
+        );
     }
 
     function isValidParticipantPair(listVal) {
@@ -47,6 +55,12 @@ service cloud.firestore {
         && isValidId(listVal[0])
         && isValidId(listVal[1])
         && listVal[0] != listVal[1];
+    }
+
+    function isValidOldProfilePhotos(listVal) {
+      return listVal is list
+        && listVal.size() <= 5
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 80000));
     }
 
     function isValidUserProfile(data, userId) {
@@ -72,11 +86,14 @@ service cloud.firestore {
           'authProvider',
           'emailVerified',
           'photoURL',
+          'oldProfilePhotos',
           'coverURL',
           'bio',
           'phone',
           'location',
           'website',
+          'blockedUntil',
+          'blockReason',
           'approvedAt',
           'approvedBy',
           'createdAt',
@@ -97,16 +114,19 @@ service cloud.firestore {
         && data.role is string
         && data.role in ['user', 'super_admin']
         && data.status is string
-        && data.status in ['pending', 'active', 'rejected', 'suspended']
+        && data.status in ['pending', 'active', 'rejected', 'suspended', 'temp_blocked', 'blocked']
         && data.authProvider is string
         && data.authProvider in ['password', 'google']
         && data.emailVerified is bool
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('oldProfilePhotos' in data) || isValidOldProfilePhotos(data.oldProfilePhotos))
         && (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() <= 180000))
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && (!('location' in data) || (data.location is string && data.location.size() <= 80))
         && (!('website' in data) || (data.website is string && data.website.size() <= 200))
+        && (!('blockedUntil' in data) || data.blockedUntil is timestamp)
+        && (!('blockReason' in data) || (data.blockReason is string && data.blockReason.size() <= 200))
         && (!('approvedAt' in data) || data.approvedAt is timestamp)
         && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 320))
         && data.createdAt is timestamp
@@ -131,6 +151,7 @@ service cloud.firestore {
           'isActive',
           'emailVerified',
           'photoURL',
+          'oldProfilePhotos',
           'coverURL',
           'bio',
           'location',
@@ -151,6 +172,7 @@ service cloud.firestore {
         && data.isActive is bool
         && data.emailVerified is bool
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('oldProfilePhotos' in data) || isValidOldProfilePhotos(data.oldProfilePhotos))
         && (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() <= 180000))
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && (!('location' in data) || (data.location is string && data.location.size() <= 80))
@@ -282,12 +304,14 @@ service cloud.firestore {
 
     function isValidPostLike(data, userId, postId) {
       return data.keys().hasAll(['userId', 'postId', 'createdAt'])
-        && data.keys().hasOnly(['userId', 'postId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'postId', 'reactionType', 'createdAt', 'updatedAt'])
         && isValidId(data.userId)
         && data.userId == userId
         && isValidId(data.postId)
         && data.postId == postId
-        && data.createdAt is timestamp;
+        && (!('reactionType' in data) || (data.reactionType is string && data.reactionType in ['like', 'love', 'sad']))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function isValidPostComment(data, postId) {
@@ -302,6 +326,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'postId',
+          'parentCommentId',
+          'replyToName',
           'authorUid',
           'authorName',
           'authorUsername',
@@ -312,6 +338,8 @@ service cloud.firestore {
         ])
         && isValidId(data.postId)
         && data.postId == postId
+        && (!('parentCommentId' in data) || isValidId(data.parentCommentId))
+        && (!('replyToName' in data) || (data.replyToName is string && data.replyToName.size() >= 1 && data.replyToName.size() <= 120))
         && isValidId(data.authorUid)
         && data.authorName is string
         && data.authorName.size() >= 1
@@ -364,7 +392,16 @@ service cloud.firestore {
         && data.senderUsername.matches('^[a-zA-Z0-9_.-]+$')
         && (!('senderPhotoURL' in data) || (data.senderPhotoURL is string && data.senderPhotoURL.size() <= 80000))
         && data.type is string
-        && data.type in ['message', 'profile_visit', 'post_like', 'post_comment']
+        && data.type in [
+          'message',
+          'profile_visit',
+          'post_like',
+          'post_comment',
+          'comment_reply',
+          'friend_request',
+          'friend_accept',
+          'follow'
+        ]
         && data.text is string
         && data.text.size() >= 1
         && data.text.size() <= 300
@@ -415,6 +452,56 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFriendship(data) {
+      return data.keys().hasAll([
+          'userIds',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userIds',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidParticipantPair(data.userIds)
+        && data.userIds[0] < data.userIds[1]
+        && isValidId(data.requesterUid)
+        && isValidId(data.recipientUid)
+        && data.requesterUid != data.recipientUid
+        && data.requesterUid in data.userIds
+        && data.recipientUid in data.userIds
+        && data.status is string
+        && data.status in ['pending', 'accepted']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFollow(data) {
+      return data.keys().hasAll([
+          'followerUid',
+          'followingUid',
+          'isPublic',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'followerUid',
+          'followingUid',
+          'isPublic',
+          'createdAt'
+        ])
+        && isValidId(data.followerUid)
+        && isValidId(data.followingUid)
+        && data.followerUid != data.followingUid
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
@@ -454,11 +541,14 @@ service cloud.firestore {
             isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'status',
+              'blockedUntil',
+              'blockReason',
               'approvedAt',
               'approvedBy',
               'updatedAt',
               'fullName',
               'photoURL',
+              'oldProfilePhotos',
               'coverURL',
               'bio',
               'phone',
@@ -471,7 +561,15 @@ service cloud.firestore {
           )
           || (
             isOwner(userId)
-            && existing().status == 'active'
+            && (
+              existing().status == 'active'
+              || (
+                existing().status == 'temp_blocked'
+                && 'blockedUntil' in existing()
+                && existing().blockedUntil is timestamp
+                && request.time >= existing().blockedUntil
+              )
+            )
             && incoming().role == existing().role
             && incoming().status == existing().status
             && incoming().email == existing().email
@@ -480,12 +578,32 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'photoURL',
+              'oldProfilePhotos',
               'coverURL',
               'bio',
               'phone',
               'location',
               'website',
               'emailVerified',
+              'updatedAt'
+            ])
+          )
+          || (
+            isOwner(userId)
+            && existing().status == 'temp_blocked'
+            && 'blockedUntil' in existing()
+            && existing().blockedUntil is timestamp
+            && request.time >= existing().blockedUntil
+            && incoming().role == existing().role
+            && incoming().status == 'active'
+            && incoming().email == existing().email
+            && incoming().username == existing().username
+            && !('blockedUntil' in incoming())
+            && !('blockReason' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'blockedUntil',
+              'blockReason',
               'updatedAt'
             ])
           )
@@ -571,6 +689,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'photoURL',
+              'oldProfilePhotos',
               'coverURL',
               'bio',
               'location',
@@ -708,8 +827,15 @@ service cloud.firestore {
         && incoming().isPublic == existing().isPublic
         && (
           (
-            (isAdmin() || existing().authorUid == request.auth.uid)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['caption', 'imageURL', 'updatedAt'])
+            (isAdmin() || (existing().authorUid == request.auth.uid && isActiveUser(request.auth.uid)))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName',
+              'authorPhotoURL',
+              'authorVerified',
+              'caption',
+              'imageURL',
+              'updatedAt'
+            ])
           )
           || (
             isActiveUser(request.auth.uid)
@@ -746,7 +872,7 @@ service cloud.firestore {
 
         allow list: if isSignedIn()
           && isValidId(postId)
-          && (isAdmin() || resource.data.userId == request.auth.uid);
+          && (isAdmin() || resource.data.postId == postId);
 
         allow create: if isSignedIn()
           && isValidId(postId)
@@ -758,7 +884,17 @@ service cloud.firestore {
           && incoming().createdAt == request.time
           && getAfter(/databases/$(database)/documents/posts/$(postId)).data.likeCount == get(/databases/$(database)/documents/posts/$(postId)).data.likeCount + 1;
 
-        allow update: if false;
+        allow update: if isSignedIn()
+          && isValidId(postId)
+          && isValidId(userId)
+          && isValidPostLike(incoming(), userId, postId)
+          && isActiveUser(request.auth.uid)
+          && userId == request.auth.uid
+          && incoming().userId == existing().userId
+          && incoming().postId == existing().postId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['reactionType', 'updatedAt']);
 
         allow delete: if isSignedIn()
           && isValidId(postId)
@@ -791,6 +927,7 @@ service cloud.firestore {
           && isActiveUser(request.auth.uid)
           && incoming().authorUid == request.auth.uid
           && exists(/databases/$(database)/documents/posts/$(postId))
+          && (!('parentCommentId' in incoming()) || exists(/databases/$(database)/documents/posts/$(postId)/comments/$(incoming().parentCommentId)))
           && incoming().createdAt == request.time
           && getAfter(/databases/$(database)/documents/posts/$(postId)).data.lastCommentId == commentId
           && getAfter(/databases/$(database)/documents/posts/$(postId)).data.commentCount == get(/databases/$(database)/documents/posts/$(postId)).data.commentCount + 1;
@@ -857,6 +994,7 @@ service cloud.firestore {
         && isValidId(visitId)
         && isValidProfileVisit(incoming())
         && isActiveUser(request.auth.uid)
+        && !isAdmin()
         && incoming().visitorUid == request.auth.uid
         && incoming().profileUid != request.auth.uid
         && isActiveUser(incoming().profileUid)
@@ -882,6 +1020,75 @@ service cloud.firestore {
       allow delete: if isSignedIn()
         && isValidId(visitId)
         && (isAdmin() || existing().profileUid == request.auth.uid);
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn()
+        && isValidId(friendshipId)
+        && (isAdmin() || request.auth.uid in existing().userIds);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || request.auth.uid in resource.data.userIds);
+
+      allow create: if isSignedIn()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && isActiveUser(request.auth.uid)
+        && incoming().requesterUid == request.auth.uid
+        && isActiveUser(incoming().recipientUid)
+        && incoming().status == 'pending'
+        && friendshipId == (incoming().userIds[0] + '__' + incoming().userIds[1])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming())
+        && isActiveUser(request.auth.uid)
+        && existing().status == 'pending'
+        && incoming().status == 'accepted'
+        && request.auth.uid == existing().recipientUid
+        && incoming().userIds == existing().userIds
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn()
+        && isValidId(friendshipId)
+        && (
+          isAdmin()
+          || (isActiveUser(request.auth.uid) && request.auth.uid in existing().userIds)
+        );
+    }
+
+    match /follows/{followId} {
+      allow get: if isSignedIn()
+        && isValidId(followId)
+        && (isAdmin() || existing().isPublic == true || existing().followerUid == request.auth.uid || existing().followingUid == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || resource.data.isPublic == true || resource.data.followerUid == request.auth.uid || resource.data.followingUid == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(followId)
+        && isValidFollow(incoming())
+        && isActiveUser(request.auth.uid)
+        && incoming().followerUid == request.auth.uid
+        && isActiveUser(incoming().followingUid)
+        && incoming().isPublic == true
+        && followId == (incoming().followerUid + '__' + incoming().followingUid)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(followId)
+        && (
+          isAdmin()
+          || (isActiveUser(request.auth.uid) && existing().followerUid == request.auth.uid)
+        );
     }
 
     function isValidSdpPayload(sdp) {

@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -35,18 +36,24 @@ import {
   Pencil,
   Phone,
   RefreshCw,
+  Rss,
   ShieldCheck,
   Trash2,
+  UserCheck,
+  UserMinus,
+  UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useDirectory } from '../contexts/DirectoryContext';
 import {
   db,
   handleFirestoreError,
   OperationType,
   SCHEMA_LIMITS,
 } from '../lib/firebase';
-import { formatClockDuration, formatDuration } from '../utils/audioRecorder';
+import { formatDuration } from '../utils/audioRecorder';
 import { compressAvatarImage, compressCoverImage } from '../utils/imageUpload';
 import { PostCard, type PostItem } from './FeedView';
 import { MemberBadges } from './MemberBadges';
@@ -59,7 +66,7 @@ export interface CallPeerInfo {
   photoURL?: string;
 }
 
-type ProfileTab = 'posts' | 'photos' | 'about' | 'visitors';
+type ProfileTab = 'posts' | 'photos' | 'friends' | 'about' | 'visitors';
 
 interface DirectoryProfileData {
   uid: string;
@@ -69,10 +76,19 @@ interface DirectoryProfileData {
   isActive: boolean;
   emailVerified: boolean;
   photoURL?: string;
+  oldProfilePhotos?: string[];
   coverURL?: string;
   bio?: string;
   location?: string;
   website?: string;
+}
+
+interface FriendshipDoc {
+  id: string;
+  userIds: string[];
+  requesterUid: string;
+  recipientUid: string;
+  status: 'pending' | 'accepted';
 }
 
 interface ProfileVisitItem {
@@ -128,6 +144,7 @@ export function FacebookProfileView({
     refreshVerificationStatus,
     signOut,
   } = useAuth();
+  const { resolveMember } = useDirectory();
 
   const isOwnProfile = Boolean(user && targetUid === user.uid);
 
@@ -141,8 +158,16 @@ export function FacebookProfileView({
   const [visitors, setVisitors] = useState<ProfileVisitItem[]>([]);
   const [visitorsLoading, setVisitorsLoading] = useState(true);
 
+  // Social graph state (Friendships & Follows)
+  const [pairFriendship, setPairFriendship] = useState<FriendshipDoc | null>(null);
+  const [myFriendships, setMyFriendships] = useState<FriendshipDoc[]>([]);
+  const [iFollowTarget, setIFollowTarget] = useState(false);
+  const [targetFollowsMe, setTargetFollowsMe] = useState(false);
+  const [followerUids, setFollowerUids] = useState<string[]>([]);
+  const [followingUids, setFollowingUids] = useState<string[]>([]);
+  const [socialBusy, setSocialBusy] = useState<'friend' | 'follow' | null>(null);
+
   const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhotoItem | null>(null);
-  const [elapsedSec, setElapsedSec] = useState(0);
 
   // Own profile editable state
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
@@ -208,6 +233,9 @@ export function FacebookProfileView({
             isActive: Boolean(data.isActive),
             emailVerified: Boolean(data.emailVerified),
             photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            oldProfilePhotos: Array.isArray(data.oldProfilePhotos)
+              ? data.oldProfilePhotos.filter((v): v is string => typeof v === 'string')
+              : undefined,
             coverURL: typeof data.coverURL === 'string' ? data.coverURL : undefined,
             bio: typeof data.bio === 'string' ? data.bio : undefined,
             location: typeof data.location === 'string' ? data.location : undefined,
@@ -228,6 +256,113 @@ export function FacebookProfileView({
 
     return unsubscribe;
   }, [targetUid, user, isOwnProfile]);
+
+  // Subscribe to target user's follower & following counts
+  useEffect(() => {
+    if (!user || !targetUid) return;
+
+    const followersQ = query(collection(db, 'follows'), where('followingUid', '==', targetUid));
+    const followingQ = query(collection(db, 'follows'), where('followerUid', '==', targetUid));
+
+    const unsubFollowers = onSnapshot(
+      followersQ,
+      (snap) => {
+        setFollowerUids(snap.docs.map((d) => String(d.data().followerUid ?? '')));
+      },
+      () => undefined
+    );
+    const unsubFollowing = onSnapshot(
+      followingQ,
+      (snap) => {
+        setFollowingUids(snap.docs.map((d) => String(d.data().followingUid ?? '')));
+      },
+      () => undefined
+    );
+
+    return () => {
+      unsubFollowers();
+      unsubFollowing();
+    };
+  }, [user, targetUid]);
+
+  // Subscribe to viewer <-> target friendship and directional follow state
+  useEffect(() => {
+    if (!user || !targetUid || isOwnProfile) {
+      setPairFriendship(null);
+      setIFollowTarget(false);
+      setTargetFollowsMe(false);
+      return;
+    }
+
+    const pairId = user.uid < targetUid ? `${user.uid}__${targetUid}` : `${targetUid}__${user.uid}`;
+    const unsubFriend = onSnapshot(
+      doc(db, 'friendships', pairId),
+      (snap) => {
+        if (!snap.exists()) {
+          setPairFriendship(null);
+        } else {
+          const data = snap.data();
+          setPairFriendship({
+            id: snap.id,
+            userIds: Array.isArray(data.userIds) ? data.userIds.map(String) : [],
+            requesterUid: String(data.requesterUid ?? ''),
+            recipientUid: String(data.recipientUid ?? ''),
+            status: data.status === 'accepted' ? 'accepted' : 'pending',
+          });
+        }
+      },
+      () => undefined
+    );
+
+    const unsubIFollow = onSnapshot(
+      doc(db, 'follows', `${user.uid}__${targetUid}`),
+      (snap) => setIFollowTarget(snap.exists()),
+      () => undefined
+    );
+
+    const unsubFollowsMe = onSnapshot(
+      doc(db, 'follows', `${targetUid}__${user.uid}`),
+      (snap) => setTargetFollowsMe(snap.exists()),
+      () => undefined
+    );
+
+    return () => {
+      unsubFriend();
+      unsubIFollow();
+      unsubFollowsMe();
+    };
+  }, [user, targetUid, isOwnProfile]);
+
+  // Subscribe to own friendships & pending friend requests
+  useEffect(() => {
+    if (!user || !isOwnProfile) {
+      setMyFriendships([]);
+      return;
+    }
+
+    const myFriendsQ = query(
+      collection(db, 'friendships'),
+      where('userIds', 'array-contains', user.uid)
+    );
+    const unsubscribe = onSnapshot(
+      myFriendsQ,
+      (snap) => {
+        const list: FriendshipDoc[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            userIds: Array.isArray(data.userIds) ? data.userIds.map(String) : [],
+            requesterUid: String(data.requesterUid ?? ''),
+            recipientUid: String(data.recipientUid ?? ''),
+            status: data.status === 'accepted' ? 'accepted' : 'pending',
+          };
+        });
+        setMyFriendships(list);
+      },
+      () => undefined
+    );
+    return unsubscribe;
+  }, [user, isOwnProfile]);
 
   // Subscribe to public posts and filter for targetUid (no custom composite index needed)
   useEffect(() => {
@@ -319,13 +454,14 @@ export function FacebookProfileView({
     return unsubscribe;
   }, [user, isOwnProfile]);
 
-  // Track profile visit + live dwell duration + notification when visiting another active member
+  // Track profile visit + silent dwell duration + notification when a non-admin member visits another active member
   useEffect(() => {
     if (
       !targetUid ||
       !user ||
       !profile ||
       isOwnProfile ||
+      isSuperAdmin ||
       !directoryMember?.isActive
     ) {
       return;
@@ -335,7 +471,6 @@ export function FacebookProfileView({
     visitIdRef.current = visitId;
     startedAtRef.current = Date.now();
     lastSavedDurationRef.current = 0;
-    setElapsedSec(0);
 
     const visitRef = doc(db, 'profileVisits', visitId);
     const notifRef = doc(db, 'notifications', visitId);
@@ -411,11 +546,6 @@ export function FacebookProfileView({
       }).catch(() => undefined);
     };
 
-    const tickInterval = window.setInterval(() => {
-      const secs = Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000));
-      setElapsedSec(secs);
-    }, 1000);
-
     const syncInterval = window.setInterval(() => {
       flushDuration();
     }, 5000);
@@ -430,14 +560,13 @@ export function FacebookProfileView({
     window.addEventListener('pagehide', flushDuration);
 
     return () => {
-      window.clearInterval(tickInterval);
       window.clearInterval(syncInterval);
       document.removeEventListener('visibilitychange', handleVisibilityOrUnload);
       window.removeEventListener('pagehide', flushDuration);
       flushDuration();
       visitIdRef.current = null;
     };
-  }, [targetUid, directoryMember?.isActive, user, profile, isOwnProfile]);
+  }, [targetUid, directoryMember?.isActive, user, profile, isOwnProfile, isSuperAdmin]);
 
   const viewedProfile: DirectoryProfileData | null = useMemo(() => {
     if (isOwnProfile && profile) {
@@ -448,7 +577,8 @@ export function FacebookProfileView({
         role: profile.role,
         isActive: profile.status === 'active',
         emailVerified: profile.emailVerified,
-        photoURL: profile.photoURL || user?.photoURL || undefined,
+        photoURL: profile.photoURL || undefined,
+        oldProfilePhotos: profile.oldProfilePhotos,
         coverURL: profile.coverURL,
         bio: profile.bio,
         location: profile.location,
@@ -456,7 +586,7 @@ export function FacebookProfileView({
       };
     }
     return directoryMember;
-  }, [isOwnProfile, profile, user?.photoURL, directoryMember]);
+  }, [isOwnProfile, profile, directoryMember]);
 
   const galleryPhotos = useMemo<GalleryPhotoItem[]>(() => {
     const items: GalleryPhotoItem[] = [];
@@ -487,8 +617,148 @@ export function FacebookProfileView({
         createdAtMs: 0,
       });
     }
+    // Archived old profile photos appear ONLY inside this user's own Profile -> Photos section
+    if (viewedProfile?.oldProfilePhotos?.length) {
+      viewedProfile.oldProfilePhotos.forEach((src, idx) => {
+        if (src && src !== viewedProfile.photoURL) {
+          items.push({
+            id: `old_avatar_${viewedProfile.uid}_${idx}`,
+            src,
+            label: 'Previous Profile Photo',
+            createdAtMs: 0,
+          });
+        }
+      });
+    }
     return items;
   }, [userPosts, viewedProfile]);
+
+  async function handleSendFriendRequest() {
+    if (!user || !profile || !viewedProfile?.isActive || isOwnProfile || socialBusy) return;
+    setSocialBusy('friend');
+    const pair = user.uid < targetUid ? [user.uid, targetUid] : [targetUid, user.uid];
+    const pairId = `${pair[0]}__${pair[1]}`;
+    const safePhoto =
+      profile.photoURL && profile.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX
+        ? profile.photoURL
+        : undefined;
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'friendships', pairId), {
+        userIds: pair,
+        requesterUid: user.uid,
+        recipientUid: targetUid,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      const notifPayload: Record<string, unknown> = {
+        recipientUid: targetUid,
+        senderUid: user.uid,
+        senderName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+        senderUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+        type: 'friend_request',
+        text: 'sent you a friend request',
+        targetId: user.uid,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      };
+      if (safePhoto) notifPayload.senderPhotoURL = safePhoto;
+      batch.set(doc(collection(db, 'notifications')), notifPayload);
+      await batch.commit();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to send friend request.');
+    } finally {
+      setSocialBusy(null);
+    }
+  }
+
+  async function handleAcceptFriendRequest(friendshipId: string, requesterUid: string) {
+    if (!user || !profile || socialBusy) return;
+    setSocialBusy('friend');
+    const safePhoto =
+      profile.photoURL && profile.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX
+        ? profile.photoURL
+        : undefined;
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'friendships', friendshipId), {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+      });
+      const notifPayload: Record<string, unknown> = {
+        recipientUid: requesterUid,
+        senderUid: user.uid,
+        senderName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+        senderUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+        type: 'friend_accept',
+        text: 'accepted your friend request',
+        targetId: user.uid,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      };
+      if (safePhoto) notifPayload.senderPhotoURL = safePhoto;
+      batch.set(doc(collection(db, 'notifications')), notifPayload);
+      await batch.commit();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to accept friend request.');
+    } finally {
+      setSocialBusy(null);
+    }
+  }
+
+  async function handleRemoveFriendship(friendshipId: string) {
+    if (!user || socialBusy) return;
+    setSocialBusy('friend');
+    try {
+      await deleteDoc(doc(db, 'friendships', friendshipId));
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to update friend status.');
+    } finally {
+      setSocialBusy(null);
+    }
+  }
+
+  async function handleToggleFollow() {
+    if (!user || !profile || !viewedProfile?.isActive || isOwnProfile || socialBusy) return;
+    setSocialBusy('follow');
+    const followId = `${user.uid}__${targetUid}`;
+    const safePhoto =
+      profile.photoURL && profile.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX
+        ? profile.photoURL
+        : undefined;
+    try {
+      if (iFollowTarget) {
+        await deleteDoc(doc(db, 'follows', followId));
+      } else {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'follows', followId), {
+          followerUid: user.uid,
+          followingUid: targetUid,
+          isPublic: true,
+          createdAt: serverTimestamp(),
+        });
+        const notifPayload: Record<string, unknown> = {
+          recipientUid: targetUid,
+          senderUid: user.uid,
+          senderName: profile.fullName.slice(0, SCHEMA_LIMITS.FULL_NAME_MAX),
+          senderUsername: profile.username.slice(0, SCHEMA_LIMITS.USERNAME_MAX),
+          type: 'follow',
+          text: targetFollowsMe ? 'followed you back' : 'started following you',
+          targetId: user.uid,
+          isRead: false,
+          createdAt: serverTimestamp(),
+        };
+        if (safePhoto) notifPayload.senderPhotoURL = safePhoto;
+        batch.set(doc(collection(db, 'notifications')), notifPayload);
+        await batch.commit();
+      }
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to update follow status.');
+    } finally {
+      setSocialBusy(null);
+    }
+  }
 
   async function handleAvatarUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -674,9 +944,22 @@ export function FacebookProfileView({
     );
   }
 
+  const acceptedFriends = myFriendships.filter((f) => f.status === 'accepted');
+  const incomingRequests = myFriendships.filter(
+    (f) => f.status === 'pending' && f.recipientUid === user?.uid
+  );
+
   const tabs: { id: ProfileTab; label: string; count?: number; icon: typeof FileText }[] = [
     { id: 'posts', label: 'Posts', count: userPosts.length, icon: FileText },
     { id: 'photos', label: 'Photos', count: galleryPhotos.length, icon: ImageIcon },
+    {
+      id: 'friends',
+      label: isOwnProfile ? 'Friends & Follows' : 'Followers',
+      count: isOwnProfile
+        ? acceptedFriends.length + incomingRequests.length
+        : followerUids.length,
+      icon: Users,
+    },
     { id: 'about', label: 'About', icon: Info },
     ...(isOwnProfile
       ? [{ id: 'visitors' as const, label: 'Visitors', count: visitors.length, icon: Eye }]
@@ -685,31 +968,17 @@ export function FacebookProfileView({
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      {/* Optional Back & Dwell Bar */}
-      {(onBack || (!isOwnProfile && viewedProfile.isActive)) && (
+      {/* Optional Back Button (no visitor dwell timer shown to visitors) */}
+      {onBack && (
         <div className="flex items-center justify-between gap-3">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold text-[#050505] bg-white border border-[#E4E6EB] rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[#F0F2F5] transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back</span>
-            </button>
-          ) : (
-            <span />
-          )}
-
-          {!isOwnProfile && viewedProfile.isActive && (
-            <span
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#E4E6EB] rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-xs font-mono tabular-nums text-[#65676B]"
-              title="Time spent on this profile"
-            >
-              <Clock className="w-3.5 h-3.5 text-[#1877F2]" />
-              <span>Viewing {formatClockDuration(elapsedSec)}</span>
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold text-[#050505] bg-white border border-[#E4E6EB] rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-[#F0F2F5] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
         </div>
       )}
 
@@ -831,6 +1100,32 @@ export function FacebookProfileView({
                   @{viewedProfile.username} ·{' '}
                   {viewedProfile.role === 'super_admin' ? 'Super Admin' : 'Member'}
                 </p>
+                <div className="flex items-center gap-3 text-xs text-[#65676B] mt-1 flex-wrap">
+                  <span>
+                    <strong className="font-semibold text-[#050505] font-mono tabular-nums">
+                      {followerUids.length}
+                    </strong>{' '}
+                    {followerUids.length === 1 ? 'Follower' : 'Followers'}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    <strong className="font-semibold text-[#050505] font-mono tabular-nums">
+                      {followingUids.length}
+                    </strong>{' '}
+                    Following
+                  </span>
+                  {isOwnProfile && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        <strong className="font-semibold text-[#050505] font-mono tabular-nums">
+                          {acceptedFriends.length}
+                        </strong>{' '}
+                        {acceptedFriends.length === 1 ? 'Friend' : 'Friends'}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -857,15 +1152,113 @@ export function FacebookProfileView({
                 </>
               ) : (
                 <>
+                  {/* Friend Request / Accept / Friends controls */}
+                  {viewedProfile.isActive && !pairFriendship && (
+                    <button
+                      type="button"
+                      disabled={socialBusy === 'friend'}
+                      onClick={() => void handleSendFriendRequest()}
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] disabled:opacity-60 transition-colors whitespace-nowrap"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>Add Friend</span>
+                    </button>
+                  )}
+
+                  {viewedProfile.isActive &&
+                    pairFriendship?.status === 'pending' &&
+                    pairFriendship.requesterUid === user?.uid && (
+                      <button
+                        type="button"
+                        disabled={socialBusy === 'friend'}
+                        onClick={() => void handleRemoveFriendship(pairFriendship.id)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] disabled:opacity-60 transition-colors whitespace-nowrap"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Cancel Request</span>
+                      </button>
+                    )}
+
+                  {viewedProfile.isActive &&
+                    pairFriendship?.status === 'pending' &&
+                    pairFriendship.recipientUid === user?.uid && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={socialBusy === 'friend'}
+                          onClick={() =>
+                            void handleAcceptFriendRequest(
+                              pairFriendship.id,
+                              pairFriendship.requesterUid
+                            )
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-[#42B72A] rounded-lg hover:bg-[#36A420] disabled:opacity-60 transition-colors whitespace-nowrap"
+                        >
+                          <UserCheck className="w-4 h-4" />
+                          <span>Accept Request</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={socialBusy === 'friend'}
+                          onClick={() => void handleRemoveFriendship(pairFriendship.id)}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] disabled:opacity-60 transition-colors whitespace-nowrap"
+                        >
+                          <X className="w-4 h-4" />
+                          <span>Decline</span>
+                        </button>
+                      </>
+                    )}
+
+                  {viewedProfile.isActive && pairFriendship?.status === 'accepted' && (
+                    <button
+                      type="button"
+                      disabled={socialBusy === 'friend'}
+                      onClick={() => void handleRemoveFriendship(pairFriendship.id)}
+                      title="Click to unfriend"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1877F2] bg-[#E7F3FF] rounded-lg hover:bg-[#D8EAFF] disabled:opacity-60 transition-colors whitespace-nowrap"
+                    >
+                      <UserCheck className="w-4 h-4" />
+                      <span>Friends</span>
+                    </button>
+                  )}
+
+                  {/* Follow / Follow Back / Following */}
+                  {viewedProfile.isActive && (
+                    <button
+                      type="button"
+                      disabled={socialBusy === 'follow'}
+                      onClick={() => void handleToggleFollow()}
+                      className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg disabled:opacity-60 transition-colors whitespace-nowrap ${
+                        iFollowTarget
+                          ? 'text-[#050505] bg-[#E4E6EB] hover:bg-[#D8DADF]'
+                          : targetFollowsMe
+                            ? 'text-white bg-[#42B72A] hover:bg-[#36A420]'
+                            : 'text-[#1877F2] bg-[#E7F3FF] hover:bg-[#D8EAFF]'
+                      }`}
+                    >
+                      {iFollowTarget ? (
+                        <>
+                          <UserMinus className="w-4 h-4" />
+                          <span>Following</span>
+                        </>
+                      ) : (
+                        <>
+                          <Rss className="w-4 h-4" />
+                          <span>{targetFollowsMe ? 'Follow Back' : 'Follow'}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => onMessageMember(viewedProfile.uid)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap"
                   >
-                    <MessageSquare className="w-4 h-4" />
+                    <MessageSquare className="w-4 h-4 text-[#1877F2]" />
                     <span>Message</span>
                   </button>
-                  {onStartAudioCall && (
+                  {onStartAudioCall && viewedProfile.isActive && (
                     <button
                       type="button"
                       onClick={() =>
@@ -876,7 +1269,7 @@ export function FacebookProfileView({
                           photoURL: viewedProfile.photoURL,
                         })
                       }
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF] transition-colors whitespace-nowrap"
                     >
                       <Phone className="w-4 h-4 text-[#1877F2]" />
                       <span>Audio Call</span>
@@ -1046,6 +1439,228 @@ export function FacebookProfileView({
             </div>
           )}
         </section>
+      )}
+
+      {/* SECTION 2B: FRIENDS & FOLLOWERS */}
+      {activeTab === 'friends' && (
+        <div className="space-y-4">
+          {isOwnProfile && incomingRequests.length > 0 && (
+            <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6EB] flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#050505]">
+                  Friend Requests ({incomingRequests.length})
+                </h3>
+              </div>
+              <ul className="divide-y divide-[#E4E6EB]/70">
+                {incomingRequests.map((req) => {
+                  const sender = resolveMember(req.requesterUid);
+                  return (
+                    <li
+                      key={req.id}
+                      className="px-5 py-3.5 flex items-center justify-between gap-3 flex-wrap"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onViewProfile(req.requesterUid)}
+                        className="flex items-center gap-3 min-w-0 text-left"
+                      >
+                        {sender.photoURL ? (
+                          <img
+                            src={sender.photoURL}
+                            alt={sender.fullName}
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                            {sender.fullName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-semibold text-[#050505] truncate">
+                              {sender.fullName}
+                            </span>
+                            <MemberBadges
+                              isActive={sender.isActive}
+                              emailVerified={sender.emailVerified}
+                            />
+                          </div>
+                          <p className="text-xs font-mono text-[#65676B] truncate">
+                            @{sender.username}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={socialBusy === 'friend'}
+                          onClick={() =>
+                            void handleAcceptFriendRequest(req.id, req.requesterUid)
+                          }
+                          className="min-h-[36px] px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1877F2] rounded-lg hover:bg-[#166FE5]"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          disabled={socialBusy === 'friend'}
+                          onClick={() => void handleRemoveFriendship(req.id)}
+                          className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF]"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
+          {isOwnProfile && (
+            <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6EB] flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#050505]">
+                  Friends ({acceptedFriends.length})
+                </h3>
+              </div>
+              {acceptedFriends.length === 0 ? (
+                <div className="px-6 py-10 text-center text-xs text-[#65676B]">
+                  No friends added yet. Visit member profiles to send friend requests.
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#E4E6EB]/70">
+                  {acceptedFriends.map((fr) => {
+                    const peerUid =
+                      fr.userIds.find((id) => id !== user?.uid) ?? fr.requesterUid;
+                    const friend = resolveMember(peerUid);
+                    return (
+                      <li
+                        key={fr.id}
+                        className="px-5 py-3.5 flex items-center justify-between gap-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onViewProfile(peerUid)}
+                          className="flex items-center gap-3 min-w-0 text-left"
+                        >
+                          {friend.photoURL ? (
+                            <img
+                              src={friend.photoURL}
+                              alt={friend.fullName}
+                              referrerPolicy="no-referrer"
+                              className="w-10 h-10 rounded-full object-cover border border-[#E4E6EB] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                              {friend.fullName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-semibold text-[#050505] truncate">
+                                {friend.fullName}
+                              </span>
+                              <MemberBadges
+                                isActive={friend.isActive}
+                                emailVerified={friend.emailVerified}
+                              />
+                            </div>
+                            <p className="text-xs font-mono text-[#65676B] truncate">
+                              @{friend.username}
+                            </p>
+                          </div>
+                        </button>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onMessageMember(peerUid)}
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#1877F2] bg-[#E7F3FF] rounded-lg hover:bg-[#D8EAFF]"
+                          >
+                            Message
+                          </button>
+                          <button
+                            type="button"
+                            disabled={socialBusy === 'friend'}
+                            onClick={() => void handleRemoveFriendship(fr.id)}
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF]"
+                          >
+                            Unfriend
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <section className="bg-white border border-[#E4E6EB] rounded-xl shadow-[0_1px_2px_rgba(0,0,0,0.08)] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E4E6EB] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#050505]">
+                Followers ({followerUids.length}) · Following ({followingUids.length})
+              </h3>
+            </div>
+            {followerUids.length === 0 ? (
+              <div className="px-6 py-10 text-center text-xs text-[#65676B]">
+                No followers yet.
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#E4E6EB]/70">
+                {followerUids.map((uid) => {
+                  const follower = resolveMember(uid);
+                  return (
+                    <li key={uid} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onViewProfile(uid)}
+                        className="flex items-center gap-3 min-w-0 text-left"
+                      >
+                        {follower.photoURL ? (
+                          <img
+                            src={follower.photoURL}
+                            alt={follower.fullName}
+                            referrerPolicy="no-referrer"
+                            className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                            {follower.fullName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-semibold text-[#050505] truncate">
+                              {follower.fullName}
+                            </span>
+                            <MemberBadges
+                              isActive={follower.isActive}
+                              emailVerified={follower.emailVerified}
+                            />
+                          </div>
+                          <p className="text-xs font-mono text-[#65676B] truncate">
+                            @{follower.username}
+                          </p>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onViewProfile(uid)}
+                        className="min-h-[34px] px-3 py-1 text-xs font-semibold text-[#050505] bg-[#E4E6EB] rounded-lg hover:bg-[#D8DADF]"
+                      >
+                        View
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
 
       {/* SECTION 3: ABOUT (& Edit Profile for Own Profile) */}
@@ -1354,47 +1969,55 @@ export function FacebookProfileView({
             </div>
           ) : (
             <ul className="divide-y divide-[#E4E6EB]/70">
-              {visitors.map((visit) => (
-                <li key={visit.id}>
-                  <button
-                    type="button"
-                    onClick={() => onViewProfile(visit.visitorUid)}
-                    className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F0F2F5]/70 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {visit.visitorPhotoURL ? (
-                        <img
-                          src={visit.visitorPhotoURL}
-                          alt={visit.visitorName}
-                          referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                          {visit.visitorName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+              {visitors.map((visit) => {
+                const visitor = resolveMember(visit.visitorUid, {
+                  fullName: visit.visitorName,
+                  username: visit.visitorUsername,
+                  photoURL: visit.visitorPhotoURL,
+                  emailVerified: visit.visitorVerified,
+                });
+                return (
+                  <li key={visit.id}>
+                    <button
+                      type="button"
+                      onClick={() => onViewProfile(visit.visitorUid)}
+                      className="w-full text-left px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F0F2F5]/70 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {visitor.photoURL ? (
+                          <img
+                            src={visitor.photoURL}
+                            alt={visitor.fullName}
+                            referrerPolicy="no-referrer"
+                            className="w-9 h-9 rounded-full object-cover border border-[#E4E6EB] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-xs font-bold shrink-0">
+                            {visitor.fullName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-semibold text-[#050505] truncate">
-                            {visit.visitorName}
-                          </span>
-                          <MemberBadges isActive emailVerified={visit.visitorVerified} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-semibold text-[#050505] truncate">
+                              {visitor.fullName}
+                            </span>
+                            <MemberBadges isActive emailVerified={visitor.emailVerified} />
+                          </div>
+                          <p className="text-xs font-mono text-[#65676B] truncate">
+                            @{visitor.username} · {formatVisitTime(visit.createdAt)}
+                          </p>
                         </div>
-                        <p className="text-xs font-mono text-[#65676B] truncate">
-                          @{visit.visitorUsername} · {formatVisitTime(visit.createdAt)}
-                        </p>
                       </div>
-                    </div>
 
-                    <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#050505] whitespace-nowrap shrink-0">
-                      <Clock className="w-3.5 h-3.5 text-[#1877F2]" />
-                      <span>{formatDuration(visit.durationSeconds)}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                      <span className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#050505] whitespace-nowrap shrink-0">
+                        <Clock className="w-3.5 h-3.5 text-[#1877F2]" />
+                        <span>{formatDuration(visit.durationSeconds)}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

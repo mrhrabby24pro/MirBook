@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useAudioCall } from '../contexts/AudioCallContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useDirectory, type LiveDirectoryMember } from '../contexts/DirectoryContext';
 import {
   db,
   handleFirestoreError,
@@ -188,11 +189,10 @@ export function MembersMessagesView({
   onViewProfile,
 }: MembersMessagesViewProps) {
   const { user, profile, authReady, profileReady } = useAuth();
+  const { members, memberMap, loading: directoryLoading } = useDirectory();
   const { startAudioCall } = useAudioCall();
-  const [members, setMembers] = useState<DirectoryMember[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [directoryLoading, setDirectoryLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
 
   const [leftTab, setLeftTab] = useState<'people' | 'chats'>('people');
@@ -221,44 +221,6 @@ export function MembersMessagesView({
       onClearInitialPeer?.();
     }
   }, [initialPeerUid, onClearInitialPeer]);
-
-  useEffect(() => {
-    if (!authReady || !profileReady || !user || !profile) return;
-
-    const dirQuery = query(collection(db, 'directory'), where('isActive', '==', true));
-
-    const unsubscribe = onSnapshot(
-      dirQuery,
-      (snapshot) => {
-        const list: DirectoryMember[] = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data();
-          return {
-            uid: String(data.uid ?? docSnap.id),
-            username: String(data.username ?? ''),
-            fullName: String(data.fullName ?? 'Member'),
-            role: data.role === 'super_admin' ? 'super_admin' : 'user',
-            isActive: Boolean(data.isActive),
-            emailVerified: Boolean(data.emailVerified),
-            photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
-            bio: typeof data.bio === 'string' ? data.bio : undefined,
-            location: typeof data.location === 'string' ? data.location : undefined,
-            website: typeof data.website === 'string' ? data.website : undefined,
-          };
-        });
-        list.sort((a, b) => a.fullName.localeCompare(b.fullName));
-        setMembers(list);
-        setDirectoryLoading(false);
-      },
-      (error) => {
-        setDirectoryLoading(false);
-        setBoundaryError(() => {
-          handleFirestoreError(error, OperationType.LIST, 'directory');
-        });
-      }
-    );
-
-    return unsubscribe;
-  }, [authReady, profileReady, user, profile]);
 
   useEffect(() => {
     if (!authReady || !profileReady || !user || !profile) return;
@@ -353,18 +315,10 @@ export function MembersMessagesView({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, selectedPeerUid]);
 
-  const memberMap = useMemo(() => {
-    const map = new Map<string, DirectoryMember>();
-    for (const m of members) {
-      map.set(m.uid, m);
-    }
-    return map;
-  }, [members]);
-
-  const searchableMembers = useMemo(() => {
+  const searchableMembers = useMemo<LiveDirectoryMember[]>(() => {
     const q = searchQuery.trim().toLowerCase();
     return members.filter((m) => {
-      if (m.uid === user?.uid) return false;
+      if (!m.isActive || m.uid === user?.uid) return false;
       if (!q) return true;
       return (
         m.username.toLowerCase().includes(q) ||

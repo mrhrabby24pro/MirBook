@@ -34,7 +34,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "active", "rejected", "suspended"]
+          "enum": ["pending", "active", "rejected", "suspended", "temp_blocked", "blocked"]
         },
         "authProvider": {
           "type": "string",
@@ -46,6 +46,10 @@
         "photoURL": {
           "type": "string",
           "maxLength": 80000
+        },
+        "oldProfilePhotos": {
+          "type": "array",
+          "description": "Previous profile picture data URLs archived for display only inside the user profile Photos section."
         },
         "coverURL": {
           "type": "string",
@@ -64,6 +68,14 @@
           "maxLength": 80
         },
         "website": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "blockedUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "blockReason": {
           "type": "string",
           "maxLength": 200
         },
@@ -132,6 +144,10 @@
         "photoURL": {
           "type": "string",
           "maxLength": 80000
+        },
+        "oldProfilePhotos": {
+          "type": "array",
+          "description": "Previous profile picture data URLs visible only inside the user profile Photos section."
         },
         "coverURL": {
           "type": "string",
@@ -306,7 +322,7 @@
     },
     "PostLike": {
       "title": "PostLike",
-      "description": "User like record on a community post.",
+      "description": "User reaction record (like, love, sad) on a community post.",
       "type": "object",
       "properties": {
         "userId": {
@@ -321,7 +337,15 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "reactionType": {
+          "type": "string",
+          "enum": ["like", "love", "sad"]
+        },
         "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
@@ -330,7 +354,7 @@
     },
     "PostComment": {
       "title": "PostComment",
-      "description": "Comment written by an active member on a community post.",
+      "description": "Comment or reply written by an active member on a community post.",
       "type": "object",
       "properties": {
         "postId": {
@@ -338,6 +362,17 @@
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentCommentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "replyToName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         },
         "authorUid": {
           "type": "string",
@@ -415,7 +450,16 @@
         },
         "type": {
           "type": "string",
-          "enum": ["message", "profile_visit", "post_like", "post_comment"]
+          "enum": [
+            "message",
+            "profile_visit",
+            "post_like",
+            "post_comment",
+            "comment_reply",
+            "friend_request",
+            "friend_accept",
+            "follow"
+          ]
         },
         "text": {
           "type": "string",
@@ -591,6 +635,69 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["senderUid", "participantIds", "candidate", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend request or accepted friendship between two active MirBook members.",
+      "type": "object",
+      "properties": {
+        "userIds": {
+          "type": "array",
+          "description": "Sorted pair of participant UIDs."
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userIds", "requesterUid", "recipientUid", "status", "createdAt", "updatedAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "Directional follow relationship between two active MirBook members.",
+      "type": "object",
+      "properties": {
+        "followerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "followingUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["followerUid", "followingUid", "isPublic", "createdAt"]
     }
   },
   "firestore": {
@@ -645,6 +752,14 @@
     "/calls/{callId}/calleeCandidates/{candId}": {
       "schema": { "$ref": "#/entities/IceCandidate" },
       "description": "Callee ICE candidates."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend requests and accepted friendships between active members."
+    },
+    "/follows/{followId}": {
+      "schema": { "$ref": "#/entities/Follow" },
+      "description": "Directional follow records supporting Follow and Follow Back."
     }
   }
 }

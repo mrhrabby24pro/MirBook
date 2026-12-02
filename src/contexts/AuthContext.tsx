@@ -18,12 +18,16 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  collection,
   deleteField,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   Timestamp,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -37,7 +41,13 @@ import {
 } from '../lib/firebase';
 
 export type UserRole = 'user' | 'super_admin';
-export type UserStatus = 'pending' | 'active' | 'rejected' | 'suspended';
+export type UserStatus =
+  | 'pending'
+  | 'active'
+  | 'rejected'
+  | 'suspended'
+  | 'temp_blocked'
+  | 'blocked';
 
 export interface UserProfile {
   uid: string;
@@ -49,11 +59,14 @@ export interface UserProfile {
   authProvider: 'password' | 'google';
   emailVerified: boolean;
   photoURL?: string;
+  oldProfilePhotos?: string[];
   coverURL?: string;
   bio?: string;
   phone?: string;
   location?: string;
   website?: string;
+  blockedUntil?: Timestamp | null;
+  blockReason?: string;
   approvedAt?: Timestamp | null;
   approvedBy?: string;
   createdAt?: Timestamp | null;
@@ -94,6 +107,7 @@ interface AuthContextValue {
   updateProfileDetails: (payload: ProfileEditPayload) => Promise<void>;
   sendVerificationEmail: () => Promise<void>;
   refreshVerificationStatus: () => Promise<boolean>;
+  tryUnlockExpiredTempBlock: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -304,26 +318,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (docSnap) => {
           if (docSnap.exists()) {
             const data = docSnap.data();
+            const status: UserStatus =
+              data.status === 'active' ||
+              data.status === 'rejected' ||
+              data.status === 'suspended' ||
+              data.status === 'temp_blocked' ||
+              data.status === 'blocked'
+                ? data.status
+                : 'pending';
+            const blockedUntil =
+              data.blockedUntil instanceof Timestamp ? data.blockedUntil : null;
+
+            if (
+              status === 'temp_blocked' &&
+              blockedUntil &&
+              blockedUntil.toMillis() <= Date.now()
+            ) {
+              const unlockBatch = writeBatch(db);
+              unlockBatch.update(userRef, {
+                status: 'active',
+                blockedUntil: deleteField(),
+                blockReason: deleteField(),
+                updatedAt: serverTimestamp(),
+              });
+              unlockBatch.update(dirRef, {
+                isActive: true,
+                updatedAt: serverTimestamp(),
+              });
+              void unlockBatch.commit().catch(() => undefined);
+            }
+
             setProfile({
               uid: String(data.uid ?? user.uid),
               username: String(data.username ?? ''),
               fullName: String(data.fullName ?? user.displayName ?? 'User'),
               email: String(data.email ?? user.email ?? ''),
               role: data.role === 'super_admin' ? 'super_admin' : 'user',
-              status:
-                data.status === 'active' ||
-                data.status === 'rejected' ||
-                data.status === 'suspended'
-                  ? data.status
-                  : 'pending',
+              status,
               authProvider: data.authProvider === 'google' ? 'google' : 'password',
               emailVerified: Boolean(data.emailVerified ?? user.emailVerified),
               photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+              oldProfilePhotos: Array.isArray(data.oldProfilePhotos)
+                ? data.oldProfilePhotos.filter((v): v is string => typeof v === 'string')
+                : undefined,
               coverURL: typeof data.coverURL === 'string' ? data.coverURL : undefined,
               bio: typeof data.bio === 'string' ? data.bio : undefined,
               phone: typeof data.phone === 'string' ? data.phone : undefined,
               location: typeof data.location === 'string' ? data.location : undefined,
               website: typeof data.website === 'string' ? data.website : undefined,
+              blockedUntil,
+              blockReason: typeof data.blockReason === 'string' ? data.blockReason : undefined,
               approvedAt: data.approvedAt instanceof Timestamp ? data.approvedAt : null,
               approvedBy: typeof data.approvedBy === 'string' ? data.approvedBy : undefined,
               createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
@@ -585,12 +629,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updatedAt: serverTimestamp(),
     };
 
-    if (payload.photoURL === null) {
+    const isRemovingPhoto = payload.photoURL === null;
+    const isReplacingPhoto =
+      typeof payload.photoURL === 'string' && payload.photoURL !== profile.photoURL;
+
+    if (isRemovingPhoto) {
       userUpdate.photoURL = deleteField();
       dirUpdate.photoURL = deleteField();
     } else if (typeof payload.photoURL === 'string') {
       userUpdate.photoURL = payload.photoURL;
       dirUpdate.photoURL = payload.photoURL;
+    }
+
+    if ((isRemovingPhoto || isReplacingPhoto) && profile.photoURL) {
+      const existingHistory = Array.isArray(profile.oldProfilePhotos)
+        ? profile.oldProfilePhotos
+        : [];
+      const nextHistory = [
+        profile.photoURL,
+        ...existingHistory.filter(
+          (src) => src !== profile.photoURL && src !== payload.photoURL
+        ),
+      ].slice(0, SCHEMA_LIMITS.OLD_PROFILE_PHOTOS_MAX);
+      userUpdate.oldProfilePhotos = nextHistory;
+      dirUpdate.oldProfilePhotos = nextHistory;
     }
 
     if (payload.coverURL === null) {
@@ -611,6 +673,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     await updateProfile(user, { displayName: cleanFullName });
+
+    // Also sync updated authorPhotoURL / authorName onto the user's existing public posts
+    if (isRemovingPhoto || isReplacingPhoto || cleanFullName !== profile.fullName) {
+      try {
+        const myPostsSnap = await getDocs(
+          query(collection(db, 'posts'), where('isPublic', '==', true))
+        );
+        const myPostDocs = myPostsSnap.docs.filter(
+          (postDoc) => postDoc.data().authorUid === user.uid
+        );
+        if (myPostDocs.length > 0) {
+          const postUpdates = myPostDocs.slice(0, 100);
+          const syncBatch = writeBatch(db);
+          const nextPhoto = isRemovingPhoto
+            ? deleteField()
+            : typeof payload.photoURL === 'string'
+              ? payload.photoURL
+              : undefined;
+
+          for (const postDoc of postUpdates) {
+            const pUpdate: Record<string, unknown> = {
+              authorName: cleanFullName,
+              authorVerified: user.emailVerified,
+              updatedAt: serverTimestamp(),
+            };
+            if (nextPhoto !== undefined) {
+              pUpdate.authorPhotoURL = nextPhoto;
+            }
+            syncBatch.update(postDoc.ref, pUpdate);
+          }
+          await syncBatch.commit();
+        }
+      } catch (syncErr) {
+        console.error('Failed to sync author avatar onto existing posts:', syncErr);
+      }
+    }
   };
 
   const sendVerificationEmail = async () => {
@@ -644,6 +742,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return isNowVerified;
   };
 
+  const tryUnlockExpiredTempBlock = async (): Promise<boolean> => {
+    if (
+      !user ||
+      !profile ||
+      profile.status !== 'temp_blocked' ||
+      !profile.blockedUntil ||
+      profile.blockedUntil.toMillis() > Date.now()
+    ) {
+      return false;
+    }
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid), {
+        status: 'active',
+        blockedUntil: deleteField(),
+        blockReason: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'directory', user.uid), {
+        isActive: true,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const isSuperAdmin = Boolean(
     user?.emailVerified &&
       user.email?.toLowerCase() === SUPER_ADMIN_EMAIL &&
@@ -669,6 +796,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateProfileDetails,
         sendVerificationEmail,
         refreshVerificationStatus,
+        tryUnlockExpiredTempBlock,
       }}
     >
       {children}

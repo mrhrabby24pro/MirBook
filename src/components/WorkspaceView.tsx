@@ -5,6 +5,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 export type AppSection =
   | 'admin'
+  | 'members'
   | 'feed'
   | 'messages'
   | 'notifications'

@@ -1,5 +1,6 @@
 import { Mic, MicOff, Phone, PhoneIncoming, PhoneOff, Volume2, X } from 'lucide-react';
 import { useAudioCall } from '../contexts/AudioCallContext';
+import { useDirectory } from '../contexts/DirectoryContext';
 import { formatClockDuration } from '../utils/audioRecorder';
 
 export function AudioCallOverlay() {
@@ -15,6 +16,15 @@ export function AudioCallOverlay() {
     endActiveCall,
     toggleMute,
   } = useAudioCall();
+  const { resolveMember } = useDirectory();
+
+  const resolvedPeer = peer
+    ? resolveMember(peer.uid, {
+        fullName: peer.fullName,
+        username: peer.username,
+        photoURL: peer.photoURL,
+      })
+    : null;
 
   return (
     <>
@@ -37,7 +47,7 @@ export function AudioCallOverlay() {
       )}
 
       {/* Active / Ringing / Connecting Call Overlay */}
-      {phase !== 'idle' && peer && (
+      {phase !== 'idle' && peer && resolvedPeer && (
         <div
           role="dialog"
           aria-modal="true"
@@ -47,16 +57,16 @@ export function AudioCallOverlay() {
           <div className="w-full sm:max-w-sm bg-white text-[#050505] rounded-t-3xl sm:rounded-2xl border border-[#E4E6EB] p-6 sm:p-7 shadow-2xl space-y-6">
             <div className="flex flex-col items-center text-center">
               <div className="relative mb-4">
-                {peer.photoURL ? (
+                {resolvedPeer.photoURL ? (
                   <img
-                    src={peer.photoURL}
-                    alt={peer.fullName}
+                    src={resolvedPeer.photoURL}
+                    alt={resolvedPeer.fullName}
                     referrerPolicy="no-referrer"
                     className="w-24 h-24 rounded-full object-cover border-4 border-[#E7F3FF]"
                   />
                 ) : (
                   <div className="w-24 h-24 rounded-full bg-[#1877F2] text-white flex items-center justify-center text-2xl font-bold border-4 border-[#E7F3FF]">
-                    {peer.fullName.charAt(0).toUpperCase()}
+                    {resolvedPeer.fullName.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <span
@@ -74,8 +84,8 @@ export function AudioCallOverlay() {
                 </span>
               </div>
 
-              <h2 className="text-lg font-bold text-[#050505]">{peer.fullName}</h2>
-              <p className="text-xs font-mono text-[#65676B] mt-0.5">@{peer.username}</p>
+              <h2 className="text-lg font-bold text-[#050505]">{resolvedPeer.fullName}</h2>
+              <p className="text-xs font-mono text-[#65676B] mt-0.5">@{resolvedPeer.username}</p>
 
               <p className="mt-3 text-sm font-semibold text-[#1877F2] font-mono tabular-nums">
                 {phase === 'ringing' && 'Incoming MirBook Audio Call...'}

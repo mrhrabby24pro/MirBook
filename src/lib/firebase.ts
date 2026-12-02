@@ -39,6 +39,8 @@ export const SCHEMA_LIMITS = {
   NOTIFICATION_TEXT_MAX: 300,
   COVER_URL_MAX: 180000,
   CALL_SDP_MAX: 20000,
+  OLD_PROFILE_PHOTOS_MAX: 5,
+  BLOCK_REASON_MAX: 200,
 } as const;
 
 export enum OperationType {
