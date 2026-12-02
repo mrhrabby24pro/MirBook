@@ -2,75 +2,82 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "User account profile with role and Super Admin approval status.",
+      "description": "Private user account profile with PII, role, approval status, and profile details.",
       "type": "object",
       "properties": {
         "uid": {
           "type": "string",
-          "description": "Firebase Auth UID matching the document ID.",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "username": {
           "type": "string",
-          "description": "Chosen handle or username.",
           "minLength": 3,
           "maxLength": 32,
           "pattern": "^[a-zA-Z0-9_.-]+$"
         },
         "fullName": {
           "type": "string",
-          "description": "User full name.",
           "minLength": 1,
           "maxLength": 120
         },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "User email address.",
           "minLength": 3,
           "maxLength": 320
         },
         "role": {
           "type": "string",
-          "enum": ["user", "super_admin"],
-          "description": "Access role assigned at creation."
+          "enum": ["user", "super_admin"]
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "active", "rejected", "suspended"],
-          "description": "Approval status managed by Super Admin."
+          "enum": ["pending", "active", "rejected", "suspended"]
         },
         "authProvider": {
           "type": "string",
-          "enum": ["password", "google"],
-          "description": "Authentication method used to create the account."
+          "enum": ["password", "google"]
+        },
+        "emailVerified": {
+          "type": "boolean"
         },
         "photoURL": {
           "type": "string",
-          "description": "Optional avatar URL.",
-          "maxLength": 1024
+          "maxLength": 80000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 200
         },
         "approvedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when approved by Super Admin."
+          "format": "date-time"
         },
         "approvedBy": {
           "type": "string",
-          "description": "Email of the approving Super Admin.",
           "maxLength": 320
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the profile was created."
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of the latest profile update."
+          "format": "date-time"
         }
       },
       "required": [
@@ -81,9 +88,123 @@
         "role",
         "status",
         "authProvider",
+        "emailVerified",
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MemberDirectory": {
+      "title": "MemberDirectory",
+      "description": "PII-free searchable member profile visible to active MirBook members.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_.-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "super_admin"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 80000
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "fullName", "role", "isActive", "emailVerified", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread metadata between two active MirBook members.",
+      "type": "object",
+      "properties": {
+        "participantIds": {
+          "type": "array",
+          "description": "Sorted pair of participant UIDs."
+        },
+        "lastMessageText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "lastSenderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["participantIds", "lastMessageText", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual direct message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participantIds": {
+          "type": "array",
+          "description": "Participant UIDs matching parent conversation."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "participantIds", "text", "createdAt"]
     },
     "WorkspaceRecord": {
       "title": "WorkspaceRecord",
@@ -92,36 +213,30 @@
       "properties": {
         "ownerId": {
           "type": "string",
-          "description": "Immutable UID of the owning user.",
           "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "title": {
           "type": "string",
-          "description": "Record title.",
           "minLength": 1,
           "maxLength": 120
         },
         "notes": {
           "type": "string",
-          "description": "Optional structured notes.",
           "maxLength": 2000
         },
         "status": {
           "type": "string",
-          "enum": ["active", "archived"],
-          "description": "Lifecycle state; archived records are locked for non-admins."
+          "enum": ["active", "archived"]
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the record was created."
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the record was last updated."
+          "format": "date-time"
         }
       },
       "required": ["ownerId", "title", "notes", "status", "createdAt", "updatedAt"]
@@ -129,16 +244,24 @@
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "User accounts with Super Admin approval status and profile metadata."
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user accounts and PII isolated per owner and Super Admin."
     },
     "/users/{userId}/records/{recordId}": {
-      "schema": {
-        "$ref": "#/entities/WorkspaceRecord"
-      },
+      "schema": { "$ref": "#/entities/WorkspaceRecord" },
       "description": "User-scoped collection accessible to approved active owners and Super Admin."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/MemberDirectory" },
+      "description": "PII-free member directory for searching active users and viewing badges."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "1-to-1 conversation threads between active MirBook members."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Immutable direct messages within a conversation."
     }
   }
 }

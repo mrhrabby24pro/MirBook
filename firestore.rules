@@ -34,6 +34,21 @@ service cloud.firestore {
         && request.auth.token.email == 'mrhrabby24pro@gmail.com';
     }
 
+    function isActiveUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+    }
+
+    function isValidParticipantPair(listVal) {
+      return listVal is list
+        && listVal.size() == 2
+        && listVal[0] is string
+        && listVal[1] is string
+        && isValidId(listVal[0])
+        && isValidId(listVal[1])
+        && listVal[0] != listVal[1];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -43,6 +58,7 @@ service cloud.firestore {
           'role',
           'status',
           'authProvider',
+          'emailVerified',
           'createdAt',
           'updatedAt'
         ])
@@ -54,7 +70,12 @@ service cloud.firestore {
           'role',
           'status',
           'authProvider',
+          'emailVerified',
           'photoURL',
+          'bio',
+          'phone',
+          'location',
+          'website',
           'approvedAt',
           'approvedBy',
           'createdAt',
@@ -78,10 +99,58 @@ service cloud.firestore {
         && data.status in ['pending', 'active', 'rejected', 'suspended']
         && data.authProvider is string
         && data.authProvider in ['password', 'google']
-        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && data.emailVerified is bool
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 200))
         && (!('approvedAt' in data) || data.approvedAt is timestamp)
         && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 320))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDirectoryEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'username',
+          'fullName',
+          'role',
+          'isActive',
+          'emailVerified',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'fullName',
+          'role',
+          'isActive',
+          'emailVerified',
+          'photoURL',
+          'bio',
+          'location',
+          'website',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.username is string
+        && data.username.size() >= 3
+        && data.username.size() <= 32
+        && data.username.matches('^[a-zA-Z0-9_.-]+$')
+        && data.fullName is string
+        && data.fullName.size() >= 1
+        && data.fullName.size() <= 120
+        && data.role is string
+        && data.role in ['user', 'super_admin']
+        && data.isActive is bool
+        && data.emailVerified is bool
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 80000))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 200))
         && data.updatedAt is timestamp;
     }
 
@@ -102,9 +171,41 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isActiveUser(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId))
-        && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'participantIds',
+          'lastMessageText',
+          'lastSenderId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'participantIds',
+          'lastMessageText',
+          'lastSenderId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidParticipantPair(data.participantIds)
+        && data.lastMessageText is string
+        && data.lastMessageText.size() >= 1
+        && data.lastMessageText.size() <= 500
+        && isValidId(data.lastSenderId)
+        && data.lastSenderId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'participantIds', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'participantIds', 'text', 'createdAt'])
+        && isValidId(data.senderId)
+        && data.senderId == request.auth.uid
+        && isValidParticipantPair(data.participantIds)
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 1000
+        && data.createdAt is timestamp;
     }
 
     match /users/{userId} {
@@ -117,6 +218,7 @@ service cloud.firestore {
         && isValidUserProfile(incoming(), userId)
         && incoming().uid == request.auth.uid
         && incoming().email == request.auth.token.email
+        && incoming().emailVerified == request.auth.token.email_verified
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && (
@@ -159,7 +261,12 @@ service cloud.firestore {
               'approvedBy',
               'updatedAt',
               'fullName',
-              'photoURL'
+              'photoURL',
+              'bio',
+              'phone',
+              'location',
+              'website',
+              'emailVerified'
             ])
             && (!('approvedAt' in incoming()) || incoming().approvedAt == request.time)
             && (!('approvedBy' in incoming()) || incoming().approvedBy == request.auth.token.email)
@@ -171,9 +278,28 @@ service cloud.firestore {
             && incoming().status == existing().status
             && incoming().email == existing().email
             && incoming().username == existing().username
+            && incoming().emailVerified == request.auth.token.email_verified
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'fullName',
               'photoURL',
+              'bio',
+              'phone',
+              'location',
+              'website',
+              'emailVerified',
+              'updatedAt'
+            ])
+          )
+          || (
+            isOwner(userId)
+            && existing().status == 'pending'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().email == existing().email
+            && incoming().username == existing().username
+            && incoming().emailVerified == request.auth.token.email_verified
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'emailVerified',
               'updatedAt'
             ])
           )
@@ -224,6 +350,126 @@ service cloud.firestore {
         allow delete: if isValidId(userId)
           && isValidId(recordId)
           && (isAdmin() || (isOwner(userId) && isActiveUser(userId)));
+      }
+    }
+
+    match /directory/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (isOwner(userId) || isAdmin() || (existing().isActive == true && isActiveUser(request.auth.uid)));
+
+      allow list: if isSignedIn() && (isAdmin() || resource.data.isActive == true);
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isValidDirectoryEntry(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().emailVerified == request.auth.token.email_verified
+            && incoming().role == 'user'
+            && existsAfter(/databases/$(database)/documents/users/$(userId))
+            && incoming().username == getAfter(/databases/$(database)/documents/users/$(userId)).data.username
+            && incoming().isActive == (getAfter(/databases/$(database)/documents/users/$(userId)).data.status == 'active')
+          )
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidDirectoryEntry(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().role == existing().role
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().emailVerified == request.auth.token.email_verified
+            && existsAfter(/databases/$(database)/documents/users/$(userId))
+            && incoming().isActive == (getAfter(/databases/$(database)/documents/users/$(userId)).data.status == 'active')
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'photoURL',
+              'bio',
+              'location',
+              'website',
+              'emailVerified',
+              'isActive',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn()
+        && isValidId(conversationId)
+        && (isAdmin() || request.auth.uid in existing().participantIds);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || request.auth.uid in resource.data.participantIds);
+
+      allow create: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && request.auth.uid in incoming().participantIds
+        && isActiveUser(request.auth.uid)
+        && isActiveUser(incoming().participantIds[0])
+        && isActiveUser(incoming().participantIds[1])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && request.auth.uid in existing().participantIds
+        && isActiveUser(request.auth.uid)
+        && incoming().participantIds == existing().participantIds
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastMessageText',
+          'lastSenderId',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && (
+            isAdmin()
+            || (
+              request.auth.uid in existing().participantIds
+              && exists(/databases/$(database)/documents/conversations/$(conversationId))
+            )
+          );
+
+        allow list: if isSignedIn()
+          && isValidId(conversationId)
+          && (isAdmin() || request.auth.uid in resource.data.participantIds);
+
+        allow create: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && isActiveUser(request.auth.uid)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
+          && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds == incoming().participantIds
+          && request.auth.uid in incoming().participantIds
+          && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.lastSenderId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.updatedAt == request.time;
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(conversationId) && isValidId(messageId);
       }
     }
   }

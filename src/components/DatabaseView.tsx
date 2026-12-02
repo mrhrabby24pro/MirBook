@@ -112,6 +112,7 @@ export function DatabaseView({
                 ? data.status
                 : 'pending',
             authProvider: data.authProvider === 'google' ? 'google' : 'password',
+            emailVerified: Boolean(data.emailVerified),
           };
         });
         setDirectoryUsers(list);

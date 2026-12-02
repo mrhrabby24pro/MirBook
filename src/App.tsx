@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Database, LayoutGrid, LogOut, Plus, ShieldCheck, User } from 'lucide-react';
+import {
+  Database,
+  LayoutGrid,
+  LogOut,
+  MessageSquare,
+  Plus,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { AccountView } from './components/AccountView';
 import { AuthView } from './components/AuthView';
 import { DatabaseView } from './components/DatabaseView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MemberBadges } from './components/MemberBadges';
+import { MembersMessagesView } from './components/MembersMessagesView';
 import { MirBookLogo } from './components/MirBookLogo';
 import { OnlineGuardBanner } from './components/OnlineGuardBanner';
 import { PendingApprovalView } from './components/PendingApprovalView';
@@ -52,13 +62,15 @@ function AppShell() {
   const navItems: { id: AppSection; label: string; icon: typeof LayoutGrid }[] = isSuperAdmin
     ? [
         { id: 'admin', label: 'Super Admin', icon: ShieldCheck },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'database', label: 'Database', icon: Database },
-        { id: 'account', label: 'Account', icon: User },
+        { id: 'account', label: 'Profile', icon: User },
       ]
     : [
         { id: 'workspace', label: 'Dashboard', icon: LayoutGrid },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'database', label: 'Database', icon: Database },
-        { id: 'account', label: 'Account', icon: User },
+        { id: 'account', label: 'Profile', icon: User },
       ];
 
   const sectionTitle =
@@ -113,13 +125,33 @@ function AppShell() {
           <div className="px-1">
             <PWAInstallButton variant="compact" />
           </div>
-          <div className="px-3 py-2">
-            <p className="text-xs font-semibold text-slate-900 truncate">
-              {profile?.fullName || user.displayName || 'User'}
-            </p>
-            <p className="text-xs text-slate-500 truncate">
-              {isSuperAdmin ? 'Super Admin' : `@${profile?.username || 'member'}`}
-            </p>
+          <div className="px-3 py-2 flex items-center gap-2.5">
+            {profile?.photoURL || user.photoURL ? (
+              <img
+                src={profile?.photoURL || user.photoURL || ''}
+                alt={profile?.fullName || 'Avatar'}
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                {(profile?.fullName || user.displayName || 'M').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <p className="text-xs font-semibold text-slate-900 truncate">
+                  {profile?.fullName || user.displayName || 'User'}
+                </p>
+                <MemberBadges
+                  isActive={profile?.status === 'active'}
+                  emailVerified={Boolean(profile?.emailVerified)}
+                />
+              </div>
+              <p className="text-xs text-slate-500 truncate">
+                {isSuperAdmin ? 'Super Admin' : `@${profile?.username || 'member'}`}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -171,6 +203,7 @@ function AppShell() {
           {activeSection === 'workspace' && !isSuperAdmin && (
             <WorkspaceView onNavigate={setActiveSection} />
           )}
+          {activeSection === 'messages' && <MembersMessagesView />}
           {activeSection === 'database' && (
             <DatabaseView
               openCreateSignal={createSignal}
@@ -187,7 +220,7 @@ function AppShell() {
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
       >
-        <div className="grid grid-cols-3 h-16 items-center">
+        <div className="grid grid-cols-4 h-16 items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;

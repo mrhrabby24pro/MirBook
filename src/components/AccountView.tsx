@@ -1,21 +1,73 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Check, LogOut, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import {
+  Camera,
+  Check,
+  LogOut,
+  MailCheck,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SCHEMA_LIMITS } from '../lib/firebase';
+import { compressAvatarImage } from '../utils/imageUpload';
+import { MemberBadges } from './MemberBadges';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export function AccountView() {
-  const { user, profile, isSuperAdmin, updateFullName, signOut } = useAuth();
-  const [nameInput, setNameInput] = useState(profile?.fullName ?? user?.displayName ?? '');
+  const {
+    user,
+    profile,
+    isSuperAdmin,
+    updateProfileDetails,
+    sendVerificationEmail,
+    refreshVerificationStatus,
+    signOut,
+  } = useAuth();
+
+  const [fullName, setFullName] = useState(profile?.fullName ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [phone, setPhone] = useState(profile?.phone ?? '');
+  const [location, setLocation] = useState(profile?.location ?? '');
+  const [website, setWebsite] = useState(profile?.website ?? '');
+  const [pendingPhoto, setPendingPhoto] = useState<string | null | undefined>(undefined);
+
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (profile?.fullName) {
-      setNameInput(profile.fullName);
+    if (!profile) return;
+    setFullName(profile.fullName ?? '');
+    setBio(profile.bio ?? '');
+    setPhone(profile.phone ?? '');
+    setLocation(profile.location ?? '');
+    setWebsite(profile.website ?? '');
+    setPendingPhoto(undefined);
+  }, [profile]);
+
+  const previewAvatar =
+    pendingPhoto === null
+      ? undefined
+      : typeof pendingPhoto === 'string'
+        ? pendingPhoto
+        : profile?.photoURL || user?.photoURL || undefined;
+
+  async function handleImageSelected(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setErrorMessage(null);
+    try {
+      const compressed = await compressAvatarImage(file);
+      setPendingPhoto(compressed);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to process image.');
     }
-  }, [profile?.fullName]);
+  }
 
   async function handleProfileSave(e: FormEvent) {
     e.preventDefault();
@@ -24,43 +76,89 @@ export function AccountView() {
     setSaving(true);
 
     try {
-      await updateFullName(nameInput);
+      await updateProfileDetails({
+        fullName,
+        bio,
+        phone,
+        location,
+        website,
+        photoURL: pendingPhoto,
+      });
+      setPendingPhoto(undefined);
       setSavedNotice(true);
       window.setTimeout(() => setSavedNotice(false), 3000);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to update full name.');
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to save profile.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSendVerification() {
+    setVerifyMessage(null);
+    setVerifyBusy(true);
+    try {
+      await sendVerificationEmail();
+      setVerifyMessage('Verification email sent. Check your inbox, then click Check Status.');
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : 'Unable to send verification email.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  }
+
+  async function handleRefreshVerification() {
+    setVerifyMessage(null);
+    setVerifyBusy(true);
+    try {
+      const verified = await refreshVerificationStatus();
+      setVerifyMessage(
+        verified
+          ? 'Email verified! Your verified badge is now active.'
+          : 'Email is not verified yet. Open the link in your inbox and try again.'
+      );
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : 'Unable to check verification status.');
+    } finally {
+      setVerifyBusy(false);
     }
   }
 
   return (
     <div className="space-y-6 max-w-3xl">
       <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
+        {/* Top Profile Summary */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="flex items-center gap-4 min-w-0">
-            {profile?.photoURL || user?.photoURL ? (
+            {previewAvatar ? (
               <img
-                src={profile?.photoURL || user?.photoURL || ''}
-                alt={profile?.fullName || 'User avatar'}
+                src={previewAvatar}
+                alt={profile?.fullName || 'Profile avatar'}
                 referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
+                className="w-16 h-16 rounded-full object-cover border border-slate-200 shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-full bg-slate-900 text-white flex items-center justify-center text-base font-semibold shrink-0">
+              <div className="w-16 h-16 rounded-full bg-slate-900 text-white flex items-center justify-center text-lg font-semibold shrink-0">
                 {(profile?.fullName || user?.email || 'M').charAt(0).toUpperCase()}
               </div>
             )}
+
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-semibold text-slate-900 truncate">
                   {profile?.fullName || user?.displayName || 'MirBook User'}
                 </h2>
-                <span className="text-xs font-mono text-slate-500">
-                  @{profile?.username || 'user'}
-                </span>
+                <MemberBadges
+                  isActive={profile?.status === 'active'}
+                  emailVerified={Boolean(profile?.emailVerified)}
+                  size="md"
+                  showLabels
+                />
               </div>
-              <p className="text-sm text-slate-600 truncate">
+              <p className="text-xs font-mono text-slate-500 mt-0.5">
+                @{profile?.username || 'user'} · {isSuperAdmin ? 'Super Admin' : 'Member'}
+              </p>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
                 {profile?.email || user?.email}
               </p>
             </div>
@@ -76,89 +174,210 @@ export function AccountView() {
           </button>
         </div>
 
+        {/* Profile Image Controls */}
+        <div className="pt-6 pb-6 border-b border-slate-100 flex flex-wrap items-center gap-3">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handleImageSelected(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors"
+          >
+            <Camera className="w-4 h-4" />
+            <span>Upload Profile Photo</span>
+          </button>
+          {previewAvatar && (
+            <button
+              type="button"
+              onClick={() => setPendingPhoto(null)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Remove Photo</span>
+            </button>
+          )}
+          <span className="text-xs text-slate-500">
+            Save changes below to apply your updated photo.
+          </span>
+        </div>
+
+        {/* Editable Profile Form (Everything except Username & Password) */}
         <form onSubmit={(e) => void handleProfileSave(e)} className="pt-6 space-y-4">
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="full-name-input" className="text-sm font-medium text-slate-700">
-                Full Name
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="locked-username" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Username (Locked)
               </label>
-              <span className="text-xs font-mono tabular-nums text-slate-400">
-                {nameInput.trim().length}/{SCHEMA_LIMITS.FULL_NAME_MAX}
-              </span>
+              <input
+                id="locked-username"
+                type="text"
+                readOnly
+                disabled
+                value={`@${profile?.username ?? ''}`}
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono bg-slate-100 border border-slate-200 rounded-xl text-slate-500 cursor-not-allowed"
+              />
             </div>
-            <div className="flex flex-col sm:flex-row gap-3">
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="full-name-input" className="text-sm font-medium text-slate-700">
+                  Full Name
+                </label>
+                <span className="text-xs font-mono tabular-nums text-slate-400">
+                  {fullName.trim().length}/{SCHEMA_LIMITS.FULL_NAME_MAX}
+                </span>
+              </div>
               <input
                 id="full-name-input"
                 type="text"
                 required
                 maxLength={SCHEMA_LIMITS.FULL_NAME_MAX}
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                className="flex-1 min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
               />
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-              >
-                {savedNotice ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Saved</span>
-                  </>
-                ) : (
-                  <span>{saving ? 'Saving...' : 'Save Name'}</span>
-                )}
-              </button>
             </div>
-            {errorMessage && (
-              <p role="alert" className="text-xs text-red-600 mt-2">
-                {errorMessage}
-              </p>
-            )}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="bio-input" className="text-sm font-medium text-slate-700">
+                Bio
+              </label>
+              <span className="text-xs font-mono tabular-nums text-slate-400">
+                {bio.trim().length}/{SCHEMA_LIMITS.BIO_MAX}
+              </span>
+            </div>
+            <textarea
+              id="bio-input"
+              rows={3}
+              maxLength={SCHEMA_LIMITS.BIO_MAX}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Write a short bio visible on your member profile"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent resize-y"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="phone-input" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Phone (Private)
+              </label>
+              <input
+                id="phone-input"
+                type="tel"
+                maxLength={SCHEMA_LIMITS.PHONE_MAX}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+880..."
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="location-input" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Location
+              </label>
+              <input
+                id="location-input"
+                type="text"
+                maxLength={SCHEMA_LIMITS.LOCATION_MAX}
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="City, Country"
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="website-input" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Website
+              </label>
+              <input
+                id="website-input"
+                type="text"
+                maxLength={SCHEMA_LIMITS.WEBSITE_MAX}
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://..."
+                className="w-full min-h-[44px] px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent"
+              />
+            </div>
+          </div>
+
+          {errorMessage && (
+            <p role="alert" className="text-xs text-red-600">
+              {errorMessage}
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-4 pt-2">
+            <p className="text-xs text-slate-500">
+              Username and password cannot be changed from profile settings.
+            </p>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+            >
+              {savedNotice ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>Profile Saved</span>
+                </>
+              ) : (
+                <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+              )}
+            </button>
           </div>
         </form>
-
-        <dl className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-          <div>
-            <dt className="text-xs text-slate-500">Role</dt>
-            <dd className="mt-1 font-medium text-slate-900">
-              {isSuperAdmin ? 'Super Admin' : 'Member'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">Status</dt>
-            <dd className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 capitalize">
-              <ShieldCheck className="w-4 h-4" />
-              <span>{profile?.status ?? 'active'}</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-slate-500">User ID</dt>
-            <dd className="font-mono text-xs text-slate-700 mt-1 truncate">{user?.uid}</dd>
-          </div>
-        </dl>
       </section>
+
+      {/* Email Verification Section for Verified Badge */}
+      {!profile?.emailVerified && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">Verify Email for Verified Badge</h3>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Verify <span className="font-mono text-slate-800">{profile?.email || user?.email}</span>{' '}
+            to display a blue Verified Badge next to your name across MirBook.
+          </p>
+
+          {verifyMessage && (
+            <p className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-xl px-3.5 py-2.5">
+              {verifyMessage}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={() => void handleSendVerification()}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-colors"
+            >
+              <MailCheck className="w-4 h-4" />
+              <span>Send Verification Email</span>
+            </button>
+            <button
+              type="button"
+              disabled={verifyBusy}
+              onClick={() => void handleRefreshVerification()}
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Check Status</span>
+            </button>
+          </div>
+        </section>
+      )}
 
       <PWAInstallButton variant="card" />
-
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
-        <h3 className="text-sm font-semibold text-slate-900 mb-2">
-          Firebase & Vercel Setup Notes
-        </h3>
-        <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside leading-relaxed">
-          <li>
-            In <span className="font-medium text-slate-800">Firebase Console &gt; Authentication &gt; Sign-in method</span>,
-            ensure both <span className="font-medium text-slate-800">Google</span> and{' '}
-            <span className="font-medium text-slate-800">Email/Password</span> providers are enabled
-            so new profiles can sign up with email and password.
-          </li>
-          <li>
-            Under <span className="font-medium text-slate-800">Authentication &gt; Settings &gt; Authorized domains</span>,
-            add your deployed <span className="font-mono text-slate-800">.vercel.app</span> domain.
-          </li>
-        </ol>
-      </section>
     </div>
   );
 }

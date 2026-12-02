@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   Lock,
@@ -10,6 +12,7 @@ import {
   User,
   UserPlus,
 } from 'lucide-react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { useAuth } from '../contexts/AuthContext';
 import { SCHEMA_LIMITS, SUPER_ADMIN_EMAIL } from '../lib/firebase';
 import { MirBookLogo } from './MirBookLogo';
@@ -48,9 +51,19 @@ export function AuthView() {
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSent, setResetSent] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
 
   const isSuperAdminInput = userIdInput.trim().toLowerCase() === SUPER_ADMIN_EMAIL;
   const activeError = localError || authError;
+  const isDomainError = Boolean(activeError?.includes('Authorized domains'));
+
+  function handleCopyDomain() {
+    if (typeof window === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(window.location.hostname).then(() => {
+      setCopiedDomain(true);
+      window.setTimeout(() => setCopiedDomain(false), 2000);
+    });
+  }
 
   function switchMode(next: AuthMode) {
     setMode(next);
@@ -142,10 +155,41 @@ export function AuthView() {
           {activeError && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800"
+              className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-800 space-y-2.5"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-              <p className="flex-1 leading-snug">{activeError}</p>
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <p className="flex-1 leading-snug break-words">{activeError}</p>
+              </div>
+              {isDomainError && typeof window !== 'undefined' && (
+                <div className="flex flex-wrap items-center gap-2 pl-6">
+                  <button
+                    type="button"
+                    onClick={handleCopyDomain}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium bg-white border border-red-200 rounded-lg text-red-800 hover:bg-red-100 transition-colors"
+                  >
+                    {copiedDomain ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Copied domain</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy {window.location.hostname}</span>
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={`https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-red-800 underline hover:text-red-950"
+                  >
+                    Open Firebase Console
+                  </a>
+                </div>
+              )}
             </div>
           )}
 

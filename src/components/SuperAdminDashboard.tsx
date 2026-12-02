@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   serverTimestamp,
   Timestamp,
-  updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   Ban,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth, type UserProfile, type UserStatus } from '../contexts/AuthContext';
 import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAIL } from '../lib/firebase';
+import { MemberBadges } from './MemberBadges';
 
 type UserFilter = 'all' | 'pending' | 'active' | 'restricted';
 
@@ -67,7 +67,11 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                 ? data.status
                 : 'pending',
             authProvider: data.authProvider === 'google' ? 'google' : 'password',
+            emailVerified: Boolean(data.emailVerified),
             photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+            bio: typeof data.bio === 'string' ? data.bio : undefined,
+            location: typeof data.location === 'string' ? data.location : undefined,
+            website: typeof data.website === 'string' ? data.website : undefined,
             approvedAt: data.approvedAt instanceof Timestamp ? data.approvedAt : null,
             approvedBy: typeof data.approvedBy === 'string' ? data.approvedBy : undefined,
             createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
@@ -100,10 +104,7 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
   const counts = useMemo(() => {
     const pending = users.filter((u) => u.status === 'pending').length;
     const active = users.filter((u) => u.status === 'active').length;
-    const restricted = users.filter(
-      (u) => u.status === 'rejected' || u.status === 'suspended'
-    ).length;
-    return { total: users.length, pending, active, restricted };
+    return { total: users.length, pending, active };
   }, [users]);
 
   const filteredUsers = useMemo(() => {
@@ -132,16 +133,34 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
     setBusyUid(target.uid);
     const docPath = `users/${target.uid}`;
     try {
-      const payload: Record<string, unknown> = {
+      const userPayload: Record<string, unknown> = {
         status: nextStatus,
         updatedAt: serverTimestamp(),
       };
       if (nextStatus === 'active') {
-        payload.approvedAt = serverTimestamp();
-        payload.approvedBy = SUPER_ADMIN_EMAIL;
+        userPayload.approvedAt = serverTimestamp();
+        userPayload.approvedBy = SUPER_ADMIN_EMAIL;
       }
+
+      const dirPayload: Record<string, unknown> = {
+        uid: target.uid,
+        username: target.username,
+        fullName: target.fullName,
+        role: target.role,
+        isActive: nextStatus === 'active',
+        emailVerified: target.emailVerified,
+        updatedAt: serverTimestamp(),
+      };
+      if (target.photoURL) dirPayload.photoURL = target.photoURL;
+      if (target.bio) dirPayload.bio = target.bio;
+      if (target.location) dirPayload.location = target.location;
+      if (target.website) dirPayload.website = target.website;
+
       try {
-        await updateDoc(doc(db, 'users', target.uid), payload);
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'users', target.uid), userPayload);
+        batch.set(doc(db, 'directory', target.uid), dirPayload);
+        await batch.commit();
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, docPath);
       }
@@ -160,7 +179,10 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
     const docPath = `users/${targetUid}`;
     try {
       try {
-        await deleteDoc(doc(db, 'users', targetUid));
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'users', targetUid));
+        batch.delete(doc(db, 'directory', targetUid));
+        await batch.commit();
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, docPath);
       }
@@ -176,7 +198,6 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
 
   return (
     <div className="space-y-6">
-      {/* Super Admin Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-5">
           <p className="text-xs font-medium text-slate-500">Pending Approvals</p>
@@ -198,7 +219,6 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
         </div>
       </div>
 
-      {/* Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -241,7 +261,6 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
         </div>
       </div>
 
-      {/* User Directory */}
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
@@ -284,50 +303,59 @@ export function SuperAdminDashboard({ onOpenUserDatabase }: SuperAdminDashboardP
                   key={item.uid}
                   className="px-4 sm:px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-semibold text-slate-900 truncate">
-                        {item.fullName}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500">
-                        @{item.username}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">
-                        ·
-                      </span>
-                      <span
-                        className={`text-xs font-medium capitalize ${
-                          item.status === 'active'
-                            ? 'text-emerald-700'
-                            : item.status === 'pending'
-                              ? 'text-amber-700'
-                              : 'text-red-700'
-                        }`}
-                      >
-                        {item.status}
-                      </span>
-                      {isSelfAdmin && (
-                        <>
-                          <span aria-hidden="true" className="text-slate-300">
-                            ·
-                          </span>
-                          <span className="text-xs font-medium text-indigo-600">
-                            Super Admin
-                          </span>
-                        </>
-                      )}
-                    </div>
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {item.photoURL ? (
+                      <img
+                        src={item.photoURL}
+                        alt={item.fullName}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                        {item.fullName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
 
-                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
-                      <span className="font-mono text-slate-700 break-all">{item.email}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        {item.authProvider === 'google' ? 'Google Auth' : 'Password Signup'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono tabular-nums">
-                        Joined {formatDate(item.createdAt)}
-                      </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-slate-900 truncate">
+                          {item.fullName}
+                        </span>
+                        <MemberBadges
+                          isActive={item.status === 'active'}
+                          emailVerified={item.emailVerified}
+                        />
+                        <span className="text-xs font-mono text-slate-500">
+                          @{item.username}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">
+                          ·
+                        </span>
+                        <span
+                          className={`text-xs font-medium capitalize ${
+                            item.status === 'active'
+                              ? 'text-emerald-700'
+                              : item.status === 'pending'
+                                ? 'text-amber-700'
+                                : 'text-red-700'
+                          }`}
+                        >
+                          {item.status}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
+                        <span className="font-mono text-slate-700 break-all">{item.email}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {item.authProvider === 'google' ? 'Google Auth' : 'Password Signup'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">
+                          Joined {formatDate(item.createdAt)}
+                        </span>
+                      </div>
                     </div>
                   </div>
 

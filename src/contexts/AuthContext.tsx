@@ -9,6 +9,7 @@ import {
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -17,13 +18,13 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
   serverTimestamp,
-  setDoc,
   Timestamp,
-  updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -46,7 +47,12 @@ export interface UserProfile {
   role: UserRole;
   status: UserStatus;
   authProvider: 'password' | 'google';
+  emailVerified: boolean;
   photoURL?: string;
+  bio?: string;
+  phone?: string;
+  location?: string;
+  website?: string;
   approvedAt?: Timestamp | null;
   approvedBy?: string;
   createdAt?: Timestamp | null;
@@ -58,6 +64,15 @@ export interface SignUpPayload {
   fullName: string;
   email: string;
   password: string;
+}
+
+export interface ProfileEditPayload {
+  fullName: string;
+  bio: string;
+  phone: string;
+  location: string;
+  website: string;
+  photoURL?: string | null;
 }
 
 interface AuthContextValue {
@@ -74,7 +89,9 @@ interface AuthContextValue {
   signUpWithProfile: (payload: SignUpPayload) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
-  updateFullName: (name: string) => Promise<void>;
+  updateProfileDetails: (payload: ProfileEditPayload) => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  refreshVerificationStatus: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -109,8 +126,10 @@ function formatFirebaseAuthError(error: unknown): string {
       return 'Sign-in popup was closed before completing.';
     case 'auth/popup-blocked':
       return 'Sign-in popup was blocked by your browser. Allow popups and try again.';
-    case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Auth. Add it under Firebase Console > Authentication > Settings > Authorized domains.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return `Domain "${host}" is not authorized in Firebase Auth. Add "${host}" under Firebase Console > Authentication > Settings > Authorized domains.`;
+    }
     case 'auth/operation-not-allowed':
       return 'Email/Password sign-in is disabled in Firebase Console. Enable Email/Password under Authentication > Sign-in method, or use Continue with Google.';
     case 'auth/invalid-credential':
@@ -162,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let unsubscribeSnapshot: (() => void) | undefined;
     const userDocPath = `users/${user.uid}`;
     const userRef = doc(db, 'users', user.uid);
+    const dirRef = doc(db, 'directory', user.uid);
 
     async function syncAndSubscribe() {
       if (!user) return;
@@ -178,32 +198,95 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const snapshot = await getDoc(userRef);
+        const dirSnapshot = await getDoc(dirRef);
+
         if (!snapshot.exists()) {
           const isGoogle = user.providerData.some((p) => p.providerId === 'google.com');
           const isAdminAccount =
             user.email.toLowerCase() === SUPER_ADMIN_EMAIL && user.emailVerified;
+          const resolvedUsername = isAdminAccount
+            ? 'superadmin'
+            : sanitizeUsername(user.email.split('@')[0] || 'user');
+          const resolvedFullName = sanitizeFullName(user.displayName, user.email);
+          const resolvedRole: UserRole = isAdminAccount ? 'super_admin' : 'user';
+          const resolvedStatus: UserStatus =
+            isAdminAccount || (isGoogle && user.emailVerified) ? 'active' : 'pending';
 
-          const payload: Record<string, unknown> = {
+          const userPayload: Record<string, unknown> = {
             uid: user.uid,
-            username: isAdminAccount
-              ? 'superadmin'
-              : sanitizeUsername(user.email.split('@')[0] || 'user'),
-            fullName: sanitizeFullName(user.displayName, user.email),
+            username: resolvedUsername,
+            fullName: resolvedFullName,
             email: user.email.slice(0, SCHEMA_LIMITS.EMAIL_MAX),
-            role: isAdminAccount ? 'super_admin' : 'user',
-            status: isAdminAccount || (isGoogle && user.emailVerified) ? 'active' : 'pending',
+            role: resolvedRole,
+            status: resolvedStatus,
             authProvider: isGoogle ? 'google' : 'password',
+            emailVerified: user.emailVerified,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           };
-          if (user.photoURL) {
-            payload.photoURL = user.photoURL.slice(0, SCHEMA_LIMITS.PHOTO_URL_MAX);
+          const dirPayload: Record<string, unknown> = {
+            uid: user.uid,
+            username: resolvedUsername,
+            fullName: resolvedFullName,
+            role: resolvedRole,
+            isActive: resolvedStatus === 'active',
+            emailVerified: user.emailVerified,
+            updatedAt: serverTimestamp(),
+          };
+
+          if (user.photoURL && user.photoURL.length <= SCHEMA_LIMITS.PHOTO_URL_MAX) {
+            userPayload.photoURL = user.photoURL;
+            dirPayload.photoURL = user.photoURL;
           }
 
           try {
-            await setDoc(userRef, payload);
+            const batch = writeBatch(db);
+            batch.set(userRef, userPayload);
+            batch.set(dirRef, dirPayload);
+            await batch.commit();
           } catch (writeErr) {
             handleFirestoreError(writeErr, OperationType.CREATE, userDocPath);
+          }
+        } else {
+          const existingData = snapshot.data();
+          const needsVerifySync = existingData.emailVerified !== user.emailVerified;
+          const needsDirectoryInit = !dirSnapshot.exists();
+
+          if (needsVerifySync || needsDirectoryInit) {
+            const batch = writeBatch(db);
+            if (needsVerifySync) {
+              batch.update(userRef, {
+                emailVerified: user.emailVerified,
+                updatedAt: serverTimestamp(),
+              });
+            }
+            const dirPayload: Record<string, unknown> = {
+              uid: user.uid,
+              username: String(existingData.username || sanitizeUsername(user.email)),
+              fullName: String(existingData.fullName || sanitizeFullName(user.displayName, user.email)),
+              role: existingData.role === 'super_admin' ? 'super_admin' : 'user',
+              isActive: existingData.status === 'active',
+              emailVerified: user.emailVerified,
+              updatedAt: serverTimestamp(),
+            };
+            if (typeof existingData.photoURL === 'string' && existingData.photoURL) {
+              dirPayload.photoURL = existingData.photoURL.slice(0, SCHEMA_LIMITS.PHOTO_URL_MAX);
+            }
+            if (typeof existingData.bio === 'string' && existingData.bio) {
+              dirPayload.bio = existingData.bio.slice(0, SCHEMA_LIMITS.BIO_MAX);
+            }
+            if (typeof existingData.location === 'string' && existingData.location) {
+              dirPayload.location = existingData.location.slice(0, SCHEMA_LIMITS.LOCATION_MAX);
+            }
+            if (typeof existingData.website === 'string' && existingData.website) {
+              dirPayload.website = existingData.website.slice(0, SCHEMA_LIMITS.WEBSITE_MAX);
+            }
+            batch.set(dirRef, dirPayload);
+            try {
+              await batch.commit();
+            } catch (syncErr) {
+              handleFirestoreError(syncErr, OperationType.UPDATE, userDocPath);
+            }
           }
         }
       } catch (readErr) {
@@ -230,7 +313,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   ? data.status
                   : 'pending',
               authProvider: data.authProvider === 'google' ? 'google' : 'password',
+              emailVerified: Boolean(data.emailVerified ?? user.emailVerified),
               photoURL: typeof data.photoURL === 'string' ? data.photoURL : undefined,
+              bio: typeof data.bio === 'string' ? data.bio : undefined,
+              phone: typeof data.phone === 'string' ? data.phone : undefined,
+              location: typeof data.location === 'string' ? data.location : undefined,
+              website: typeof data.website === 'string' ? data.website : undefined,
               approvedAt: data.approvedAt instanceof Timestamp ? data.approvedAt : null,
               approvedBy: typeof data.approvedBy === 'string' ? data.approvedBy : undefined,
               createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
@@ -272,10 +360,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : { prompt: 'select_account' }
       );
       const cred = await signInWithPopup(auth, googleProvider);
-      if (
-        requireSuperAdmin &&
-        cred.user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL
-      ) {
+      if (requireSuperAdmin && cred.user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL) {
         await firebaseSignOut(auth);
         setAuthError(
           `Super Admin login requires ${SUPER_ADMIN_EMAIL}. Signed out of ${cred.user.email ?? 'other account'}.`
@@ -366,7 +451,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await updateProfile(cred.user, { displayName: cleanFullName });
       const userDocPath = `users/${cred.user.uid}`;
       try {
-        await setDoc(doc(db, 'users', cred.user.uid), {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'users', cred.user.uid), {
           uid: cred.user.uid,
           username: cleanUsername,
           fullName: cleanFullName,
@@ -374,9 +460,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: 'user',
           status: 'pending',
           authProvider: 'password',
+          emailVerified: cred.user.emailVerified,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        batch.set(doc(db, 'directory', cred.user.uid), {
+          uid: cred.user.uid,
+          username: cleanUsername,
+          fullName: cleanFullName,
+          role: 'user',
+          isActive: false,
+          emailVerified: cred.user.emailVerified,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
       } catch (writeErr) {
         handleFirestoreError(writeErr, OperationType.CREATE, userDocPath);
       }
@@ -415,32 +512,117 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await firebaseSignOut(auth);
   };
 
-  const updateFullName = async (name: string) => {
-    if (!user || !user.email) {
+  const updateProfileDetails = async (payload: ProfileEditPayload) => {
+    if (!user || !profile) {
       throw new Error('You must be signed in to update your profile.');
     }
-    const trimmed = name.trim();
+
+    const cleanFullName = payload.fullName.trim();
+    const cleanBio = payload.bio.trim();
+    const cleanPhone = payload.phone.trim();
+    const cleanLocation = payload.location.trim();
+    const cleanWebsite = payload.website.trim();
+
     if (
-      trimmed.length < SCHEMA_LIMITS.FULL_NAME_MIN ||
-      trimmed.length > SCHEMA_LIMITS.FULL_NAME_MAX
+      cleanFullName.length < SCHEMA_LIMITS.FULL_NAME_MIN ||
+      cleanFullName.length > SCHEMA_LIMITS.FULL_NAME_MAX
     ) {
       throw new Error(
         `Full name must be between ${SCHEMA_LIMITS.FULL_NAME_MIN} and ${SCHEMA_LIMITS.FULL_NAME_MAX} characters.`
       );
     }
+    if (cleanBio.length > SCHEMA_LIMITS.BIO_MAX) {
+      throw new Error(`Bio cannot exceed ${SCHEMA_LIMITS.BIO_MAX} characters.`);
+    }
+    if (cleanPhone.length > SCHEMA_LIMITS.PHONE_MAX) {
+      throw new Error(`Phone cannot exceed ${SCHEMA_LIMITS.PHONE_MAX} characters.`);
+    }
+    if (cleanLocation.length > SCHEMA_LIMITS.LOCATION_MAX) {
+      throw new Error(`Location cannot exceed ${SCHEMA_LIMITS.LOCATION_MAX} characters.`);
+    }
+    if (cleanWebsite.length > SCHEMA_LIMITS.WEBSITE_MAX) {
+      throw new Error(`Website cannot exceed ${SCHEMA_LIMITS.WEBSITE_MAX} characters.`);
+    }
+    if (
+      typeof payload.photoURL === 'string' &&
+      payload.photoURL.length > SCHEMA_LIMITS.PHOTO_URL_MAX
+    ) {
+      throw new Error('Profile image is too large.');
+    }
 
     const userDocPath = `users/${user.uid}`;
     const userRef = doc(db, 'users', user.uid);
+    const dirRef = doc(db, 'directory', user.uid);
+
+    const userUpdate: Record<string, unknown> = {
+      fullName: cleanFullName,
+      bio: cleanBio || deleteField(),
+      phone: cleanPhone || deleteField(),
+      location: cleanLocation || deleteField(),
+      website: cleanWebsite || deleteField(),
+      emailVerified: user.emailVerified,
+      updatedAt: serverTimestamp(),
+    };
+
+    const dirUpdate: Record<string, unknown> = {
+      fullName: cleanFullName,
+      bio: cleanBio || deleteField(),
+      location: cleanLocation || deleteField(),
+      website: cleanWebsite || deleteField(),
+      emailVerified: user.emailVerified,
+      isActive: profile.status === 'active',
+      updatedAt: serverTimestamp(),
+    };
+
+    if (payload.photoURL === null) {
+      userUpdate.photoURL = deleteField();
+      dirUpdate.photoURL = deleteField();
+    } else if (typeof payload.photoURL === 'string') {
+      userUpdate.photoURL = payload.photoURL;
+      dirUpdate.photoURL = payload.photoURL;
+    }
+
     try {
-      await updateDoc(userRef, {
-        fullName: trimmed,
-        updatedAt: serverTimestamp(),
-      });
+      const batch = writeBatch(db);
+      batch.update(userRef, userUpdate);
+      batch.update(dirRef, dirUpdate);
+      await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, userDocPath);
     }
 
-    await updateProfile(user, { displayName: trimmed });
+    await updateProfile(user, { displayName: cleanFullName });
+  };
+
+  const sendVerificationEmail = async () => {
+    if (!user) throw new Error('You must be signed in.');
+    await sendEmailVerification(user);
+  };
+
+  const refreshVerificationStatus = async (): Promise<boolean> => {
+    if (!user || !profile) return false;
+    await user.reload();
+    await user.getIdToken(true);
+    const refreshed = auth.currentUser;
+    const isNowVerified = Boolean(refreshed?.emailVerified);
+    if (isNowVerified !== profile.emailVerified) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', user.uid), {
+        emailVerified: isNowVerified,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'directory', user.uid), {
+        emailVerified: isNowVerified,
+        isActive: profile.status === 'active',
+        updatedAt: serverTimestamp(),
+      });
+      try {
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+      }
+    }
+    return isNowVerified;
   };
 
   const isSuperAdmin = Boolean(
@@ -465,7 +647,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUpWithProfile,
         resetPassword,
         signOut,
-        updateFullName,
+        updateProfileDetails,
+        sendVerificationEmail,
+        refreshVerificationStatus,
       }}
     >
       {children}
